@@ -1,0 +1,2226 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>SUMI-HACK｜床墨出し・割付・発注計算</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            sumi: { emerald: '#10b981', dark: '#0f172a' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap');
+    :root {
+      --sh-bg: #0b1120;
+      --sh-surface: #1e293b;
+      --sh-surface-2: #0f172a;
+      --sh-border: #334155;
+      --sh-accent: #10b981;
+      --sh-accent-soft: rgba(16, 185, 129, 0.15);
+      --sh-text: #f1f5f9;
+      --sh-muted: #94a3b8;
+    }
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background: var(--sh-bg);
+      color: var(--sh-text);
+    }
+    .step-badge { @apply inline-flex items-center justify-center w-10 h-10 rounded-full bg-emerald-500 text-slate-900 font-black text-lg shrink-0; }
+    .section-card {
+      background: var(--sh-surface);
+      border: 1px solid var(--sh-border);
+      border-radius: 1.25rem;
+      padding: 1.25rem;
+    }
+    .section-lead { color: var(--sh-muted); font-size: 0.875rem; line-height: 1.65; }
+    .flow-steps {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      padding: 10px; border-radius: 1rem;
+      background: var(--sh-surface-2); border: 1px solid var(--sh-border);
+    }
+    .flow-step {
+      text-align: center; font-size: 10px; font-weight: 800; color: #64748b;
+      padding: 8px 4px; border-radius: 10px; line-height: 1.3;
+      text-decoration: none; display: block;
+    }
+    .flow-step span { display: block; font-size: 15px; margin-bottom: 2px; }
+    .flow-step.is-current { background: var(--sh-accent-soft); color: #6ee7b7; border: 1px solid rgba(52,211,153,.35); }
+    .onboard-card {
+      background: linear-gradient(135deg, rgba(14,116,144,.25), rgba(16,185,129,.12));
+      border: 2px solid rgba(52, 211, 153, 0.35);
+      border-radius: 1.25rem; padding: 1rem 1.1rem;
+    }
+    .onboard-card ol { margin: 0.75rem 0 0; padding-left: 1.25rem; }
+    .onboard-card li { margin-bottom: 0.5rem; font-size: 0.875rem; line-height: 1.55; color: #cbd5e1; }
+    .onboard-card.hidden { display: none; }
+    .fp-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 10px; margin-bottom: 8px; border-radius: 14px;
+      background: var(--sh-surface-2); border: 1px solid var(--sh-border);
+    }
+    .fp-tool-btn {
+      font-size: 12px; font-weight: 800; padding: 10px 14px; border-radius: 12px;
+      border: 1px solid var(--sh-border); background: #1e293b; color: #e2e8f0;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .fp-tool-btn:active { transform: scale(0.97); background: #334155; }
+    .fp-tool-btn.primary { background: #10b981; color: #0f172a; border-color: #6ee7b7; }
+    .fp-orient-badge {
+      font-size: 11px; font-weight: 800; padding: 8px 12px; border-radius: 999px;
+      background: rgba(16,185,129,.15); color: #6ee7b7; border: 1px solid rgba(52,211,153,.3);
+      margin-left: auto;
+    }
+    .legend-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+    .legend-pill {
+      font-size: 10px; font-weight: 800; padding: 5px 10px; border-radius: 999px;
+      background: #1e293b; border: 1px solid #475569; color: #cbd5e1;
+    }
+    .calc-cta {
+      background: linear-gradient(180deg, #34d399 0%, #10b981 50%, #059669 100%);
+      box-shadow: 0 12px 40px rgba(16, 185, 129, 0.35);
+    }
+    .calc-cta-sub { font-size: 0.8rem; font-weight: 700; opacity: 0.85; display: block; margin-top: 4px; }
+    /* 職人向け：指・手袋でも押しやすいタップ領域（目安 48px 以上） */
+    .touch-lg { min-height: 3rem; min-width: 3rem; }
+    .flow-step { font-size: 11px; padding: 10px 6px; min-height: 3.25rem; }
+    .flow-step span { font-size: 17px; }
+    .fp-tool-btn { min-height: 3rem; font-size: 13px; padding: 12px 16px; }
+    .chalk-toolbar-btn { min-height: 2.75rem; padding: 10px 14px; font-size: 12px; }
+    .chalk-line-item { min-height: 3.5rem; padding: 14px !important; }
+    .chalk-pick { width: 2.25rem; height: 2.25rem; font-size: 14px; }
+    .field-action-btn {
+      min-height: 3rem; padding: 12px 16px; font-size: 0.95rem; font-weight: 800;
+    }
+    .site-dock {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+      display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+      background: linear-gradient(180deg, transparent, rgba(11,17,32,.92) 24%, #0b1120 100%);
+      border-top: 1px solid #334155;
+      max-width: 42rem; margin: 0 auto;
+    }
+    .site-dock-btn {
+      flex: 1; min-height: 3.25rem; border-radius: 14px; font-weight: 900; font-size: 1rem;
+      border: 2px solid #475569; background: #1e293b; color: #f1f5f9;
+    }
+    .site-dock-btn:active { transform: scale(0.98); }
+    .site-dock-btn.primary {
+      flex: 1.4; background: linear-gradient(180deg, #34d399, #10b981); color: #0f172a; border-color: #6ee7b7;
+      font-size: 1.15rem;
+    }
+    .site-dock-btn.hidden { display: none; }
+    body.has-dock { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+    #stickyBar .sticky-qty { font-size: 1.35rem; font-weight: 900; color: #fff; line-height: 1.1; }
+    #stickyBar .sticky-sub { font-size: 11px; color: #94a3b8; display: block; }
+    .calc-ok-toast {
+      border-color: rgba(52, 211, 153, 0.5) !important;
+      background: rgba(16, 185, 129, 0.15) !important;
+      color: #6ee7b7 !important;
+    }
+    #fpCompass { pointer-events: none; }
+    #fpScene { transition: transform 0.35s ease; transform-origin: center; }
+    #fpCompassArrow { transition: transform 0.35s ease; transform-origin: 0 0; }
+    input[type="number"]::-webkit-inner-spin-button { opacity: 0.5; height: 2rem; }
+  /* 選択ボタン：未選択は控えめ、選択中は緑＋バッジで一目瞭然 */
+    .choice-btn {
+      position: relative;
+      transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s, opacity 0.2s, transform 0.15s;
+    }
+    .choice-btn:not(.preset-active):not(.mode-active) {
+      opacity: 0.58;
+      border-color: #334155 !important;
+      background-color: #1e293b !important;
+    }
+    .preset-active,
+    .mode-active {
+      opacity: 1 !important;
+      background: linear-gradient(160deg, #34d399 0%, #10b981 55%, #059669 100%) !important;
+      color: #0f172a !important;
+      border-color: #a7f3d0 !important;
+      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.45), 0 10px 28px rgba(16, 185, 129, 0.35);
+      transform: scale(1.02);
+    }
+    .preset-active .choice-sub,
+    .mode-active .choice-sub { color: #064e3b !important; font-weight: 700; }
+    .preset-active::after,
+    .pattern-btn.mode-active::after,
+    .room-btn.mode-active::after,
+    .unit-btn.mode-active::after {
+      content: '✓ 選択中';
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #0f172a;
+      color: #34d399;
+      line-height: 1.2;
+      box-shadow: 0 2px 8px rgba(0,0,0,.35);
+      pointer-events: none;
+    }
+    .unit-btn.mode-active::after { content: '✓'; padding: 4px 7px; top: 4px; right: 4px; }
+    .result-glow { box-shadow: 0 0 40px rgba(16, 185, 129, 0.15); }
+    .ad-placeholder {
+      background: repeating-linear-gradient(
+        45deg,
+        #1e293b,
+        #1e293b 10px,
+        #334155 10px,
+        #334155 20px
+      );
+    }
+    .qty-hero { font-variant-numeric: tabular-nums; }
+    .fp-canvas-wrap {
+      background: linear-gradient(180deg, #0c1222 0%, #111827 100%);
+      border: 2px solid #334155;
+      border-radius: 1rem;
+      padding: 6px;
+      box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.12), 0 8px 32px rgba(0,0,0,.4);
+    }
+    #floorPlanSvg {
+      touch-action: none; user-select: none;
+      width: 100%; min-height: 280px; max-height: 440px;
+      display: block; border-radius: 0.75rem;
+    }
+    .fp-handle { cursor: grab; filter: drop-shadow(0 2px 6px rgba(0,0,0,.65)); }
+    .fp-handle:active { cursor: grabbing; }
+    .fp-dim-label {
+      font-size: 13px; font-weight: 900; pointer-events: none;
+      paint-order: stroke fill;
+      stroke: #0f172a; stroke-width: 4px; stroke-linejoin: round;
+    }
+    .fp-handle-label {
+      font-size: 10px; font-weight: 800; pointer-events: none;
+      paint-order: stroke fill;
+      stroke: #0f172a; stroke-width: 3px;
+    }
+    .fp-chalk-hit { cursor: pointer; pointer-events: stroke; }
+    .chalk-toolbar-btn {
+      font-size: 11px; font-weight: 800; padding: 6px 10px; border-radius: 10px;
+      border: 1px solid #475569; background: #1e293b; color: #cbd5e1;
+    }
+    .chalk-toolbar-btn:active { transform: scale(0.97); }
+    .chalk-line-item {
+      cursor: pointer; transition: border-color 0.15s, background-color 0.15s, opacity 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .chalk-line-item.is-off { opacity: 0.5; }
+    .chalk-line-item.is-on { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); }
+    .chalk-line-item.chalk-required { cursor: default; }
+    .chalk-pick {
+      width: 1.75rem; height: 1.75rem; border-radius: 999px; border: 2px solid #64748b;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 900; flex-shrink: 0;
+    }
+    .chalk-line-item.is-on .chalk-pick { border-color: #34d399; background: #10b981; color: #0f172a; }
+    .chalk-line-item.is-off .chalk-pick { background: transparent; color: transparent; }
+    .chalk-line-item.chalk-required .chalk-pick {
+      border-color: #fbbf24; background: #f59e0b; color: #0f172a; font-size: 9px;
+    }
+    .field-input { font-size: 1.75rem; min-height: 3.5rem; }
+    .dim-step-btn { min-width: 3rem; min-height: 3rem; font-size: 1.1rem; font-weight: 800; }
+    .unit-btn { min-height: 2.75rem; }
+    #fieldMemo { white-space: pre-wrap; font-family: ui-monospace, monospace; line-height: 1.6; }
+    #stickyBar { transform: translateY(-100%); transition: transform .25s; }
+    #stickyBar.visible { transform: translateY(0); }
+    .choice-scroll-hint { font-size: 10px; color: #64748b; margin-bottom: 6px; }
+    .choice-scroll {
+      display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden;
+      scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+      padding: 4px 4px 12px; margin: 0 -4px;
+      scrollbar-width: thin; scrollbar-color: #475569 #1e293b;
+    }
+    .choice-scroll::-webkit-scrollbar { height: 6px; }
+    .choice-scroll::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+    .choice-card {
+      flex: 0 0 min(78vw, 260px); scroll-snap-align: center;
+      min-height: 5.5rem;
+    }
+    .choice-card.pattern-card { flex: 0 0 min(72vw, 220px); min-height: 4.5rem; }
+
+  </style>
+</head>
+<body class="min-h-screen pb-20 has-dock">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-50 bg-slate-900/95 backdrop-blur border-b border-slate-700 px-4 py-3 shadow-lg shadow-black/20">
+    <div class="max-w-2xl mx-auto space-y-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-emerald-500 flex items-center justify-center font-black text-slate-900 text-lg shrink-0">墨</div>
+        <div class="flex-1 min-w-0">
+          <h1 class="text-xl font-black tracking-tight text-emerald-400">SUMI-HACK</h1>
+          <p class="text-xs text-slate-400 truncate">床墨出し・割付・発注</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs text-slate-500 font-bold shrink-0">表示単位</span>
+        <div class="grid grid-cols-3 flex-1 gap-1.5 min-w-[10rem]" id="unitSwitch" role="group" aria-label="長さの単位">
+          <button type="button" data-unit="mm" class="unit-btn choice-btn rounded-xl border-2 border-slate-600 bg-slate-800 font-bold text-sm py-2.5" aria-pressed="false">mm</button>
+          <button type="button" data-unit="cm" class="unit-btn choice-btn mode-active rounded-xl border-2 border-slate-600 bg-slate-800 font-bold text-sm py-2.5" aria-pressed="true">cm</button>
+          <button type="button" data-unit="m" class="unit-btn choice-btn rounded-xl border-2 border-slate-600 bg-slate-800 font-bold text-sm py-2.5" aria-pressed="false">m</button>
+        </div>
+        <span class="text-[10px] text-slate-600 w-full pl-1">入力・結果・図面が連動（内部はmm精度）</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 計算後クイック参照バー -->
+  <div id="stickyBar" class="fixed top-[5.75rem] left-0 right-0 z-40 bg-slate-800/95 border-b border-emerald-500/40 px-3 py-2.5 hidden">
+    <div class="max-w-2xl mx-auto flex items-center justify-between gap-3">
+      <div class="min-w-0 flex-1">
+        <span id="stickyQty" class="sticky-qty block">—</span>
+        <span id="stickySub" class="sticky-sub truncate block">計算後に表示</span>
+      </div>
+      <button type="button" id="stickyToResult" class="touch-lg shrink-0 text-sm font-black px-4 py-3 rounded-xl bg-emerald-500 text-slate-900">結果へ</button>
+    </div>
+  </div>
+
+  <main class="max-w-2xl mx-auto px-4 pt-4 space-y-7">
+
+    <div id="onboardCard" class="onboard-card">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-emerald-300 font-black text-sm">👋 はじめての方へ</p>
+          <p class="text-white font-bold text-base mt-1">3ステップで「墨位置」と「発注枚数」が出ます</p>
+        </div>
+        <button type="button" id="dismissOnboard" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-900/60 text-slate-400 shrink-0">閉じる</button>
+      </div>
+      <ol>
+        <li><strong class="text-white">床材</strong>を選ぶ（タイルの大きさが決まります）</li>
+        <li><strong class="text-white">貼り方・部屋</strong>を選ぶ（ロス率が加算されます）</li>
+        <li><strong class="text-white">寸法</strong>を入れて<strong class="text-emerald-300">計算する</strong> → 図面で墨を選べます</li>
+        <li class="text-emerald-200/90">手袋でも押しやすい <strong>±ボタン</strong> と画面下の <strong>固定バー</strong> あり</li>
+      </ol>
+    </div>
+
+    <nav class="flow-steps" aria-label="操作の流れ">
+      <a href="#step1" class="flow-step is-current" data-step="1"><span>1</span>床材</a>
+      <a href="#step2" class="flow-step" data-step="2"><span>2</span>貼り方</a>
+      <a href="#step3" class="flow-step" data-step="3"><span>3</span>寸法</a>
+      <a href="#calcBtn" class="flow-step" data-step="4"><span>✓</span>計算</a>
+    </nav>
+
+    <!-- STEP 1 -->
+    <section id="step1" class="space-y-4 scroll-mt-24">
+      <div class="flex items-center gap-3">
+        <span class="step-badge">1</span>
+        <div>
+          <h2 class="text-xl font-bold">床材の選択</h2>
+          <p class="section-lead mt-0.5">使うタイルの種類を選びます</p>
+        </div>
+      </div>
+
+      <p class="choice-scroll-hint">← 左右にスワイプして床材を選ぶ →</p>
+      <div class="choice-scroll" id="presetGrid" role="listbox" aria-label="床材">
+        <button type="button" data-preset="floor450" class="choice-card choice-btn preset-btn preset-active text-left p-4 rounded-2xl border-2 border-slate-600 bg-slate-800 active:scale-[0.98]" aria-pressed="true">
+          <span class="text-base font-bold block leading-tight pr-16">① 正方形フロア</span>
+          <span class="choice-sub text-emerald-400 text-sm mt-1 block">45×45 cm</span>
+        </button>
+        <button type="button" data-preset="flooring" class="choice-card choice-btn preset-btn text-left p-4 rounded-2xl border-2 border-slate-600 bg-slate-800 active:scale-[0.98]" aria-pressed="false">
+          <span class="text-base font-bold block leading-tight pr-16">② フローリング</span>
+          <span class="choice-sub text-emerald-400 text-sm mt-1 block">15×91.4 cm</span>
+        </button>
+        <button type="button" data-preset="carpet" class="choice-card choice-btn preset-btn text-left p-4 rounded-2xl border-2 border-slate-600 bg-slate-800 active:scale-[0.98]" aria-pressed="false">
+          <span class="text-base font-bold block leading-tight pr-16">③ タイルカーペット</span>
+          <span class="choice-sub text-emerald-400 text-sm mt-1 block">50×50・20枚/箱</span>
+        </button>
+        <button type="button" data-preset="ptile" class="choice-card choice-btn preset-btn text-left p-4 rounded-2xl border-2 border-slate-600 bg-slate-800 active:scale-[0.98]" aria-pressed="false">
+          <span class="text-base font-bold block leading-tight pr-16">④ Pタイル</span>
+          <span class="choice-sub text-emerald-400 text-sm mt-1 block">45×45 cm</span>
+        </button>
+      </div>
+
+      <div class="bg-slate-800 rounded-2xl p-5 border border-slate-700 space-y-4">
+        <p class="text-sm text-slate-400 font-bold">▼ サイズ微調整（<span class="unit-name">cm</span>単位・全メーカー対応）</p>
+        <div class="grid grid-cols-2 gap-4">
+          <label class="block">
+            <span class="text-sm text-slate-300 mb-2 block">幅（割付方向）<span class="unit-suffix">cm</span></span>
+            <input type="number" id="tileWidth" inputmode="decimal" value="45" min="0.1" step="0.1"
+              class="w-full text-3xl font-bold text-center bg-slate-900 border-2 border-slate-600 rounded-xl py-5 px-3 text-emerald-300 focus:border-emerald-500 focus:outline-none" />
+          </label>
+          <label class="block">
+            <span class="text-sm text-slate-300 mb-2 block">長さ（奥行方向）<span class="unit-suffix">cm</span></span>
+            <input type="number" id="tileLength" inputmode="decimal" value="45" min="0.1" step="0.1"
+              class="w-full text-3xl font-bold text-center bg-slate-900 border-2 border-slate-600 rounded-xl py-5 px-3 text-emerald-300 focus:border-emerald-500 focus:outline-none" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section id="step2" class="space-y-4 scroll-mt-24">
+      <div class="flex items-center gap-3">
+        <span class="step-badge">2</span>
+        <div>
+          <h2 class="text-xl font-bold">貼り方・部屋の特徴</h2>
+          <p class="section-lead mt-0.5">割付パターンと現場のロス率</p>
+        </div>
+      </div>
+
+      <div>
+        <p class="text-sm text-slate-400 mb-2 font-bold">貼り方（割付パターン）</p>
+        <p class="choice-scroll-hint">← スワイプして選択 →</p>
+        <div class="choice-scroll" id="layPattern" role="listbox" aria-label="貼り方">
+          <button type="button" data-pattern="straight" class="choice-card choice-btn pattern-card pattern-btn mode-active py-4 px-4 rounded-2xl border-2 border-slate-600 bg-slate-800 text-base font-bold pr-20" aria-pressed="true">ストレート貼り</button>
+          <button type="button" data-pattern="brick12" class="choice-card choice-btn pattern-card pattern-btn py-4 px-4 rounded-2xl border-2 border-slate-600 bg-slate-800 text-base font-bold pr-20" aria-pressed="false">レンガ 1/2</button>
+          <button type="button" data-pattern="brick13" class="choice-card choice-btn pattern-card pattern-btn py-4 px-4 rounded-2xl border-2 border-slate-600 bg-slate-800 text-base font-bold pr-20" aria-pressed="false">レンガ 1/3</button>
+          <button type="button" data-pattern="ichimatsu" class="choice-card choice-btn pattern-card pattern-btn py-4 px-4 rounded-2xl border-2 border-slate-600 bg-slate-800 text-base font-bold pr-20" aria-pressed="false">一松張り</button>
+        </div>
+      </div>
+
+      <div>
+        <p class="text-sm text-slate-400 mb-2 font-bold">部屋の特徴（発注ロスを自動加算）</p>
+        <div class="grid grid-cols-1 gap-2" id="roomType">
+          <button type="button" data-room="clean" class="room-btn choice-btn mode-active w-full py-5 px-4 rounded-2xl border-2 border-slate-600 bg-slate-800 text-left pr-24" aria-pressed="true">
+            <span class="text-lg font-bold block">① 四角い部屋</span>
+            <span class="choice-sub text-slate-400 text-sm">柱なし・壁がまっすぐ → ロス +5%</span>
+          </button>
+          <button type="button" data-room="pillar" class="room-btn choice-btn w-full py-5 px-4 rounded-2xl border-2 border-slate-600 bg-slate-800 text-left pr-24" aria-pressed="false">
+            <span class="text-lg font-bold block">② 柱・出隅あり</span>
+            <span class="choice-sub text-slate-400 text-sm">R出隅・柱回りのカット多 → ロス +8%</span>
+          </button>
+          <button type="button" data-room="skew" class="room-btn choice-btn w-full py-5 px-4 rounded-2xl border-2 border-slate-600 bg-slate-800 text-left pr-24" aria-pressed="false">
+            <span class="text-lg font-bold block">③ 台形・かねあり</span>
+            <span class="choice-sub text-slate-400 text-sm">入口と奥で幅が違う → ロス +10%</span>
+          </button>
+          <button type="button" data-room="complex" class="room-btn choice-btn w-full py-5 px-4 rounded-2xl border-2 border-slate-600 bg-slate-800 text-left pr-24" aria-pressed="false">
+            <span class="text-lg font-bold block">④ L字・複雑</span>
+            <span class="choice-sub text-slate-400 text-sm">区切り・境目が多い → ロス +15%</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3 -->
+    <section id="step3" class="space-y-4 scroll-mt-24">
+      <div class="flex items-center gap-3">
+        <span class="step-badge">3</span>
+        <div>
+          <h2 class="text-xl font-bold">現場寸法の入力</h2>
+          <p class="section-lead mt-0.5">図面を回転しながら、メジャーした数値を入れます</p>
+        </div>
+      </div>
+      <div class="section-card border-2 border-sky-500/30">
+        <p class="text-sm text-slate-300 leading-relaxed">
+          <strong class="text-sky-300">簡易図面</strong>（四角・台形）。
+          コンパス矢印＝<strong class="text-emerald-300">🚪 入口</strong>の向き。回転しても寸法の意味は変わりません。
+        </p>
+      </div>
+
+      <!-- インタラクティブ簡易図面 -->
+      <div class="section-card p-3 border-2 border-slate-600">
+        <div class="fp-toolbar">
+          <button type="button" id="fpRotateLeft" class="fp-tool-btn">↺ 左回転</button>
+          <button type="button" id="fpRotateRight" class="fp-tool-btn">↻ 右回転</button>
+          <button type="button" id="fpResetRect" class="fp-tool-btn">寸法リセット</button>
+          <span id="fpOrientBadge" class="fp-orient-badge">🚪 入口：図の上</span>
+          <label class="flex items-center gap-2 text-xs font-bold text-slate-400 w-full">
+            <input type="checkbox" id="autoCalc" checked class="w-5 h-5 accent-emerald-500" />
+            寸法変更で自動計算
+          </label>
+        </div>
+        <div class="fp-canvas-wrap">
+        <svg id="floorPlanSvg" viewBox="0 0 480 400" xmlns="http://www.w3.org/2000/svg" aria-label="簡易図面">
+          <defs>
+            <pattern id="fpDotGrid" width="16" height="16" patternUnits="userSpaceOnUse">
+              <circle cx="1" cy="1" r="0.8" fill="#334155" opacity="0.55"/>
+            </pattern>
+            <linearGradient id="fpRoomFill" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#14532d" stop-opacity="0.92"/>
+              <stop offset="100%" stop-color="#166534" stop-opacity="0.75"/>
+            </linearGradient>
+            <filter id="fpRoomShadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="0.45"/>
+            </filter>
+            <marker id="arrA" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#4ade80"/></marker>
+            <marker id="arrB" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#fcd34d"/></marker>
+            <marker id="arrV" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#c4b5fd"/></marker>
+          </defs>
+          <rect width="480" height="400" fill="url(#fpDotGrid)"/>
+          <g id="fpScene">
+            <g id="fpGrid"></g>
+            <g id="fpTiles"></g>
+            <polygon id="fpRoom" fill="url(#fpRoomFill)" stroke="#4ade80" stroke-width="3.5" filter="url(#fpRoomShadow)"/>
+            <g id="fpEdges"></g>
+            <g id="fpChalk"></g>
+            <g id="fpMarks"></g>
+            <g id="fpLabels"></g>
+            <g id="fpHandles"></g>
+          </g>
+          <g id="fpCompass" transform="translate(408, 36)">
+            <circle r="26" fill="#0f172a" stroke="#34d399" stroke-width="2" opacity="0.95"/>
+            <g id="fpCompassArrow">
+              <path d="M0,-16 L6,6 L0,2 L-6,6 Z" fill="#34d399"/>
+              <text y="20" text-anchor="middle" fill="#94a3b8" font-size="9" font-weight="bold">入口</text>
+            </g>
+          </g>
+          <text x="240" y="388" text-anchor="middle" fill="#94a3b8" font-size="12" font-weight="bold" id="fpHint">●角をドラッグ ｜ 線タップで墨選択</text>
+        </svg>
+        </div>
+        <div class="legend-pills">
+          <span class="legend-pill"><span class="text-rose-400">赤</span> 列墨</span>
+          <span class="legend-pill"><span class="text-violet-300">紫</span> 行墨</span>
+          <span class="legend-pill"><span class="text-emerald-300">緑辺</span> 入口側</span>
+          <span class="legend-pill"><span class="text-sky-300">●</span> 角ドラッグ</span>
+        </div>
+      </div>
+
+      <div class="space-y-4">
+        <label class="block border-2 border-emerald-500/40 rounded-2xl p-4 bg-emerald-500/5">
+          <span class="inline-block text-xs font-bold text-emerald-400 bg-emerald-500/20 px-2 py-1 rounded mb-2">幅A · 入口側</span>
+          <span class="text-base font-bold text-slate-100 block mb-1">入口側の幅（左壁〜右壁）<span class="unit-suffix">cm</span></span>
+          <span class="text-xs text-slate-400 block mb-3 fp-dim-hint" data-dim="front">図で<span class="fp-side-label">上</span>の辺（入口・手元）をメジャー</span>
+          <input type="number" id="dimFront" inputmode="decimal" placeholder="例: 485" min="0.1" step="0.1"
+            class="field-input w-full font-black text-center bg-slate-900 border-2 border-emerald-600/50 rounded-2xl py-6 text-emerald-300 focus:border-emerald-500 focus:outline-none" />
+          <div class="flex gap-2 mt-3 dim-step-row" data-target="dimFront">
+            <button type="button" class="dim-step flex-1 dim-step-btn rounded-xl bg-slate-700 border border-slate-500" data-target="dimFront" data-step="large-neg">-10</button>
+            <button type="button" class="dim-step flex-1 dim-step-btn rounded-xl bg-slate-700 border border-slate-500" data-target="dimFront" data-step="small-neg">-1</button>
+            <button type="button" class="dim-step flex-1 dim-step-btn rounded-xl bg-slate-700 border border-slate-500" data-target="dimFront" data-step="small-pos">+1</button>
+            <button type="button" class="dim-step flex-1 dim-step-btn rounded-xl bg-slate-700 border border-slate-500" data-target="dimFront" data-step="large-pos">+10</button>
+          </div>
+        </label>
+        <label class="block border-2 border-amber-500/40 rounded-2xl p-4 bg-amber-500/5">
+          <span class="inline-block text-xs font-bold text-amber-400 bg-amber-500/20 px-2 py-1 rounded mb-2">幅B · 奥行き先</span>
+          <span class="text-base font-bold text-slate-100 block mb-1">奥側の幅（左壁〜右壁）<span class="unit-suffix">cm</span></span>
+          <span class="text-xs text-slate-400 block mb-3 fp-dim-hint" data-dim="back">図で<span class="fp-side-label">下</span>の辺（奥・向こう）をメジャー</span>
+          <input type="number" id="dimBack" inputmode="decimal" placeholder="例: 478" min="0.1" step="0.1"
+            class="field-input w-full font-black text-center bg-slate-900 border-2 border-amber-600/50 rounded-2xl py-6 text-amber-300 focus:border-amber-500 focus:outline-none" />
+          <div class="flex gap-2 mt-3 dim-step-row" data-target="dimBack">
+            <button type="button" class="dim-step flex-1 dim-step-btn rounded-xl bg-slate-700 border border-slate-500" data-target="dimBack" data-step="large-neg">-10</button>
+            <button type="button" class="dim-step flex-1 dim-step-btn rounded-xl bg-slate-700 border border-slate-500" data-target="dimBack" data-step="small-neg">-1</button>
+            <button type="button" class="dim-step flex-1 dim-step-btn rounded-xl bg-slate-700 border border-slate-500" data-target="dimBack" data-step="small-pos">+1</button>
+            <button type="button" class="dim-step flex-1 dim-step-btn rounded-xl bg-slate-700 border border-slate-500" data-target="dimBack" data-step="large-pos">+10</button>
+          </div>
+        </label>
+        <label class="block border-2 border-violet-500/40 rounded-2xl p-4 bg-violet-500/5">
+          <span class="inline-block text-xs font-bold text-violet-400 bg-violet-500/20 px-2 py-1 rounded mb-2">奥行</span>
+          <span class="text-base font-bold text-slate-100 block mb-1">入口から奥壁までの距離 <span class="unit-suffix">cm</span></span>
+          <span class="text-xs text-slate-400 block mb-3 fp-dim-hint" data-dim="depth">入口から奥まで（図の<span class="fp-side-label">縦</span>方向）</span>
+          <input type="number" id="dimDepth" inputmode="decimal" placeholder="例: 620" min="0.1" step="0.1"
+            class="field-input w-full font-bold text-center bg-slate-900 border-2 border-violet-600/50 rounded-2xl py-5 text-violet-300 focus:border-violet-500 focus:outline-none" />
+          <div class="flex gap-2 mt-3 dim-step-row" data-target="dimDepth">
+            <button type="button" class="dim-step flex-1 dim-step-btn rounded-xl bg-slate-700 border border-slate-500" data-target="dimDepth" data-step="large-neg">-10</button>
+            <button type="button" class="dim-step flex-1 dim-step-btn rounded-xl bg-slate-700 border border-slate-500" data-target="dimDepth" data-step="small-neg">-1</button>
+            <button type="button" class="dim-step flex-1 dim-step-btn rounded-xl bg-slate-700 border border-slate-500" data-target="dimDepth" data-step="small-pos">+1</button>
+            <button type="button" class="dim-step flex-1 dim-step-btn rounded-xl bg-slate-700 border border-slate-500" data-target="dimDepth" data-step="large-pos">+10</button>
+          </div>
+        </label>
+      </div>
+
+      <!-- 平米計算（リアルタイム） -->
+      <div class="bg-gradient-to-br from-sky-900/30 to-slate-800 rounded-2xl p-5 border-2 border-sky-500/40">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-sky-400 font-bold text-sm mb-1">📐 施工床面積（平米）</p>
+            <p class="text-xs text-slate-500">台形モデル：(幅A＋幅B)÷2 × 奥行</p>
+          </div>
+          <p id="areaPreviewValue" class="text-4xl font-black text-white tabular-nums shrink-0">—</p>
+        </div>
+        <p id="areaPreviewSub" class="text-sm text-slate-400 mt-2">幅A・幅B・奥行を入力すると自動計算</p>
+        <p id="areaPreviewFormula" class="text-xs text-slate-600 mt-1 font-mono"></p>
+      </div>
+
+    </section>
+
+    <div id="validationMsg" class="hidden rounded-xl p-4 border-2 border-rose-500/50 bg-rose-500/10 text-rose-300 text-base font-bold"></div>
+
+    <!-- Calculate -->
+    <button type="button" id="calcBtn"
+      class="calc-cta w-full py-7 rounded-2xl text-slate-900 text-2xl font-black transition-all active:scale-[0.98]">
+      計算する
+      <span class="calc-cta-sub">墨位置・発注枚数・平米を一括算出</span>
+    </button>
+
+    <!-- Results -->
+    <section id="resultSection" class="hidden space-y-5">
+      <h2 class="text-xl font-bold text-emerald-400 flex items-center gap-2">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        墨出し・発注結果
+      </h2>
+
+      <div id="resultExportRoot" class="space-y-4">
+      <div id="resultCards" class="space-y-4"></div>
+
+      <div class="bg-slate-800 rounded-2xl p-5 border-2 border-slate-600 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="font-bold text-emerald-400">📋 現場メモ（LINE・共有用）</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="copyMemoBtn" class="field-action-btn rounded-xl bg-emerald-500 text-slate-900">テキストコピー</button>
+            <button type="button" id="shareMemoImgBtn" class="field-action-btn rounded-xl bg-sky-500 text-slate-900">画像で共有</button>
+            <button type="button" id="exportResultImgBtn" class="field-action-btn rounded-xl bg-violet-500 text-white">結果PNG保存</button>
+          </div>
+        </div>
+        <pre id="fieldMemo" class="text-slate-300 text-sm bg-slate-900/80 rounded-xl p-4 border border-slate-700"></pre>
+      </div>
+      </div>
+
+      <div id="detailCard" class="bg-slate-800 rounded-xl p-5 border border-slate-600 text-sm text-slate-300 space-y-2"></div>
+
+      <!-- Amazon -->
+      <a href="https://www.amazon.co.jp/s?k=タジマ+墨つぼ+フロアタイル+カッター&tag=irohack0d-22"
+        target="_blank" rel="noopener noreferrer sponsored"
+        class="block w-full py-5 px-6 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-900 text-lg font-bold text-center transition-all active:scale-[0.98] shadow-lg">
+        Amazonでプロ用の墨つぼ・床施工道具を見る ➔
+      </a>
+
+      <!-- Ad placeholder -->
+      <div class="ad-placeholder rounded-2xl border-2 border-dashed border-slate-600 p-8 text-center">
+        <p class="text-slate-500 text-sm font-bold mb-1">広告枠プレースホルダー</p>
+        <p class="text-slate-600 text-xs">Google AdSense / Amazon 画像バナー（iframe）をここに貼付</p>
+        <div class="mt-4 mx-auto max-w-md min-h-[90px] bg-slate-800/80 rounded-lg flex items-center justify-center border border-slate-700">
+          <span class="text-slate-600 text-xs">728×90 / 320×50 レスポンシブ対応エリア</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Disclaimer -->
+    <footer class="pt-8 border-t border-slate-800">
+      <p class="text-xs text-slate-500 leading-relaxed text-center">
+        ※簡易図面（四角・台形）のみ対応。複雑な平面・凸凹は対象外です。施工前に必ず現物で確認してください。
+      </p>
+      <p class="text-xs text-slate-600 text-center mt-2">SUMI-HACK © 現場職人のための墨出し支援ツール</p>
+    </footer>
+  </main>
+
+  <nav id="siteDock" class="site-dock" aria-label="現場クイック操作">
+    <button type="button" id="dockCalc" class="site-dock-btn primary">計算する</button>
+    <button type="button" id="dockResult" class="site-dock-btn hidden">結果</button>
+    <button type="button" id="dockCopy" class="site-dock-btn hidden">メモコピー</button>
+  </nav>
+
+  <script>
+(function () {
+  'use strict';
+
+  const PRESETS = {
+    floor450: { w: 450, l: 450, type: 'square', label: '正方形フロアタイル' },
+    flooring: { w: 150, l: 914, type: 'rect', label: 'フローリングタイル' },
+    carpet:   { w: 500, l: 500, type: 'carpet', label: 'タイルカーペット', boxSize: 20 },
+    ptile:    { w: 450, l: 450, type: 'square', label: 'Pタイル' }
+  };
+
+  const ROOM_LOSS = {
+    clean:   { label: '① 四角い部屋', loss: 0.05 },
+    pillar:  { label: '② 柱・出隅あり', loss: 0.08 },
+    skew:    { label: '③ 台形・かねあり', loss: 0.10 },
+    complex: { label: '④ L字・複雑', loss: 0.15 }
+  };
+
+  const PATTERN_LABELS = {
+    straight: 'ストレート貼り',
+    brick12: 'レンガ貼り（1/2ずらし）',
+    brick13: 'レンガ貼り（1/3ずらし）',
+    ichimatsu: '一松張り（市松）'
+  };
+
+  const UNITS = {
+    mm: { label: 'mm', factor: 1, decimals: 0, step: 1, stepSmall: 10, stepLarge: 100, min: 1 },
+    cm: { label: 'cm', factor: 10, decimals: 1, step: 0.1, stepSmall: 1, stepLarge: 10, min: 0.1 },
+    m:  { label: 'm', factor: 1000, decimals: 3, step: 0.001, stepSmall: 0.1, stepLarge: 1, min: 0.001 }
+  };
+
+  const ENTRANCE_SIDE = { 0: '上', 90: '右', 180: '下', 270: '左' };
+  const DIM_SIDE_FRONT = { 0: '上', 90: '右', 180: '下', 270: '左' };
+  const DIM_SIDE_BACK = { 0: '下', 90: '左', 180: '上', 270: '右' };
+  const DIM_SIDE_DEPTH = { 0: '縦', 90: '横', 180: '縦', 270: '横' };
+
+  let state = {
+    preset: 'floor450',
+    pattern: 'straight',
+    room: 'clean',
+    unit: 'cm',
+    chalkSel: null,
+    planRotation: 0
+  };
+
+  let lastResultPayload = null;
+  const LENGTH_INPUT_IDS = ['tileWidth', 'tileLength', 'dimFront', 'dimBack', 'dimDepth'];
+
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => document.querySelectorAll(sel);
+
+  const MIN_ROOM_MM = 100; /* 10cm */
+
+  function getUnitCfg() {
+    return UNITS[state.unit] || UNITS.cm;
+  }
+
+  function unitSuffix() {
+    return getUnitCfg().label;
+  }
+
+  function mmToDisplay(mm) {
+    if (!isFinite(mm)) return '—';
+    const u = getUnitCfg();
+    const v = mm / u.factor;
+    return v.toFixed(u.decimals);
+  }
+
+  function formatLen(mm, withUnit) {
+    if (withUnit === undefined) withUnit = true;
+    const s = mmToDisplay(mm);
+    return withUnit ? s + ' ' + unitSuffix() : s;
+  }
+
+  function parseInput(val) {
+    const v = parseFloat(val);
+    if (!isFinite(v)) return NaN;
+    return v * getUnitCfg().factor;
+  }
+
+  function readInput(id) {
+    return parseInput($('#' + id).value);
+  }
+
+  function writeInput(id, mmVal) {
+    if (!isFinite(mmVal) || mmVal <= 0) return;
+    $('#' + id).value = mmToDisplay(mmVal);
+  }
+
+  function refreshUnitUI() {
+    const u = getUnitCfg();
+    $$('.unit-suffix, .unit-name').forEach((el) => { el.textContent = u.label; });
+    LENGTH_INPUT_IDS.forEach((id) => {
+      const inp = $('#' + id);
+      if (!inp) return;
+      inp.min = String(u.min);
+      inp.step = String(u.step);
+    });
+    const examples = { dimFront: 4850, dimBack: 4780, dimDepth: 6200 };
+    Object.keys(examples).forEach((id) => {
+      const inp = $('#' + id);
+      if (inp) inp.placeholder = '例: ' + mmToDisplay(examples[id]);
+    });
+    $$('#unitSwitch .unit-btn').forEach((btn) => {
+      const on = btn.dataset.unit === state.unit;
+      btn.classList.toggle('mode-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const stepMap = {
+      'large-neg': -u.stepLarge,
+      'small-neg': -u.stepSmall,
+      'small-pos': u.stepSmall,
+      'large-pos': u.stepLarge
+    };
+    $$('.dim-step[data-step]').forEach((btn) => {
+      const delta = stepMap[btn.dataset.step];
+      if (delta == null) return;
+      btn.textContent = (delta < 0 ? '-' : '+') + formatStepLabel(Math.abs(delta));
+      btn.dataset.delta = String(delta);
+    });
+    updateAreaPreview();
+  }
+
+  function formatStepLabel(v) {
+    const u = getUnitCfg();
+    const n = Math.abs(v);
+    if (u.decimals === 0) return String(Math.round(n));
+    return String(parseFloat(n.toFixed(u.decimals)));
+  }
+
+  function setUnit(nextUnit) {
+    if (!UNITS[nextUnit] || nextUnit === state.unit) return;
+    const mmCache = {};
+    LENGTH_INPUT_IDS.forEach((id) => {
+      const mm = readInput(id);
+      if (isFinite(mm) && mm > 0) mmCache[id] = mm;
+    });
+    state.unit = nextUnit;
+    LENGTH_INPUT_IDS.forEach((id) => {
+      if (mmCache[id] != null) writeInput(id, mmCache[id]);
+    });
+    refreshUnitUI();
+    FloorPlan.render();
+    if (lastResultPayload) {
+      renderResults(lastResultPayload, false);
+      updateStickyBar(lastResultPayload);
+    }
+    saveSession();
+    updateAreaPreview();
+  }
+
+  function showValidation(msg) {
+    const el = $('#validationMsg');
+    if (!el) return;
+    el.classList.remove('calc-ok-toast');
+    if (!msg) {
+      el.classList.add('hidden');
+      el.textContent = '';
+      return;
+    }
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+
+  function showCalcOk(tiles) {
+    const el = $('#validationMsg');
+    if (!el) return;
+    el.textContent = '✓ 計算完了 — 発注 ' + tiles + ' 枚（下の結果を確認）';
+    el.className = 'rounded-xl p-4 border-2 calc-ok-toast text-base font-bold';
+    el.classList.remove('hidden');
+    window.clearTimeout(showCalcOk._t);
+    showCalcOk._t = window.setTimeout(function () {
+      if (lastResultPayload) showValidation(null);
+    }, 3200);
+  }
+
+  function updateSiteDock() {
+    const has = !!lastResultPayload;
+    const dockResult = $('#dockResult');
+    const dockCopy = $('#dockCopy');
+    if (dockResult) dockResult.classList.toggle('hidden', !has);
+    if (dockCopy) dockCopy.classList.toggle('hidden', !has);
+  }
+
+  /** 台形床面積（mm²）— 左上原点・右方向幅・下方向奥行 */
+  function trapezoidAreaMm2(wA, wB, depth) {
+    return ((wA + wB) / 2) * depth;
+  }
+
+  const TSUBO_M2 = 3.305785;
+
+  function mm2ToM2(mm2) {
+    return mm2 / 1e6;
+  }
+
+  function m2ToTsubo(m2) {
+    return m2 / TSUBO_M2;
+  }
+
+  function formatM2(m2) {
+    if (!isFinite(m2)) return '—';
+    return m2.toFixed(2);
+  }
+
+  function formatTsubo(m2) {
+    if (!isFinite(m2)) return '—';
+    return m2ToTsubo(m2).toFixed(2);
+  }
+
+  function calcAreaMetrics(dimFront, dimBack, depth, tileW, tileL, cols, rows, order) {
+    const roomMm2 = trapezoidAreaMm2(dimFront, dimBack, depth);
+    const tileMm2 = tileW * tileL;
+    const roomM2 = mm2ToM2(roomMm2);
+    const layoutM2 = mm2ToM2(cols * rows * tileMm2);
+    const orderM2 = mm2ToM2((order ? order.finalTiles : cols * rows) * tileMm2);
+    const tileM2 = mm2ToM2(tileMm2);
+    const coveragePct = roomM2 > 0 ? (layoutM2 / roomM2) * 100 : 0;
+    return {
+      roomM2, layoutM2, orderM2, tileM2,
+      tsubo: m2ToTsubo(roomM2), layoutTsubo: m2ToTsubo(layoutM2), orderTsubo: m2ToTsubo(orderM2),
+      coveragePct,
+      orderSurplusM2: Math.max(0, orderM2 - layoutM2),
+      lossAreaM2: Math.max(0, orderM2 - layoutM2)
+    };
+  }
+
+  function getCoverageExplainHtml(a) {
+    if (!a) return '';
+    var parts = [];
+    if (a.coveragePct > 100.5) {
+      parts.push('<strong class="text-amber-300">割付カバー率が100%を超える理由</strong><br>割付面積は「列×行の長方形グリッド」面積です。簡易図面の床面積より大きくなることがあります（端切れ・余白含む）。');
+    } else if (a.coveragePct > 0 && a.coveragePct < 90) {
+      parts.push('<strong class="text-sky-300">カバー率が低めに見える理由</strong><br>端切れ（逃げ墨）分が余白として残るためです。かんざし回避の正常な結果です。');
+    }
+    if (!parts.length) return '';
+    return '<div class="mt-3 rounded-xl p-3 bg-slate-900/80 border border-slate-600 text-xs text-slate-400 leading-relaxed">' + parts.map(function (p) { return '<p>' + p + '</p>'; }).join('') + '</div>';
+  }
+
+  function updateAreaPreview() {
+    const elVal = $('#areaPreviewValue');
+    const elSub = $('#areaPreviewSub');
+    const elFormula = $('#areaPreviewFormula');
+    if (!elVal) return;
+    const wA = readInput('dimFront');
+    const wB = readInput('dimBack');
+    const depth = readInput('dimDepth');
+    if (!isFinite(wA) || !isFinite(wB) || !isFinite(depth) || wA < MIN_ROOM_MM || wB < MIN_ROOM_MM || depth < MIN_ROOM_MM) {
+      elVal.textContent = '—';
+      elSub.textContent = '幅A・幅B・奥行を入力すると自動計算';
+      elFormula.textContent = '';
+      return;
+    }
+    const roomM2 = mm2ToM2(trapezoidAreaMm2(wA, wB, depth));
+    elVal.innerHTML = formatM2(roomM2) + '<span class="text-xl text-sky-300 ml-1">m²</span>';
+    elSub.textContent = '参考：約 ' + formatTsubo(roomM2) + ' 坪（1坪＝' + formatM2(TSUBO_M2) + ' m²）';
+    elFormula.textContent = '(' + formatLen(wA, false) + '+' + formatLen(wB, false) + ')÷2 × ' + formatLen(depth, false) + ' ' + unitSuffix() + ' → ' + formatM2(roomM2) + ' m²';
+  }
+
+  function validateInputs() {
+    const tileW = readInput('tileWidth');
+    const tileL = readInput('tileLength');
+    const wA = readInput('dimFront');
+    const wB = readInput('dimBack');
+    const depth = readInput('dimDepth');
+    if (!isFinite(tileW) || tileW < MIN_ROOM_MM) return 'タイル幅（' + unitSuffix() + '）を正しく入力してください。';
+    if (!isFinite(tileL) || tileL < MIN_ROOM_MM) return 'タイル長さ（' + unitSuffix() + '）を正しく入力してください。';
+    if (!isFinite(wA) || wA < MIN_ROOM_MM) return '幅A（入口側）を正しく入力してください。';
+    if (!isFinite(wB) || wB < MIN_ROOM_MM) return '幅B（奥行き先）を正しく入力してください。';
+    if (!isFinite(depth) || depth < MIN_ROOM_MM) return '奥行を正しく入力してください。';
+    if (wA < tileW || wB < tileW) return '部屋幅がタイル幅より狭いです。寸法を確認してください。';
+    if (depth < tileL) return '奥行がタイル長さより狭いです。寸法を確認してください。';
+    if (wA > 500000 || wB > 500000 || depth > 500000) return '寸法が大きすぎます。表示単位（' + unitSuffix() + '）を確認してください。';
+    return null;
+  }
+
+  function scrollChoiceIntoView(btn) {
+    if (!btn || !btn.scrollIntoView) return;
+    try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (_) {}
+  }
+
+  function bindToggle(groupSel, btnSel, dataAttr, stateKey, onChange) {
+    $$(groupSel + ' ' + btnSel).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        $$(groupSel + ' ' + btnSel).forEach(function (b) {
+          b.classList.remove('mode-active', 'preset-active');
+          b.setAttribute('aria-pressed', 'false');
+        });
+        btn.classList.add(stateKey === 'preset' ? 'preset-active' : 'mode-active');
+        btn.setAttribute('aria-pressed', 'true');
+        state[stateKey] = btn.dataset[dataAttr];
+        scrollChoiceIntoView(btn);
+        if (onChange) onChange();
+      });
+    });
+    var active = document.querySelector(groupSel + ' ' + btnSel + '.mode-active, ' + groupSel + ' ' + btnSel + '.preset-active');
+    if (active) setTimeout(function () { scrollChoiceIntoView(active); }, 300);
+  }
+
+  bindToggle('#presetGrid', '.preset-btn', 'preset', 'preset', () => { applyPreset(); if ($('#autoCalc').checked) scheduleAutoCalc(); });
+  bindToggle('#layPattern', '.pattern-btn', 'pattern', 'pattern', () => { if ($('#autoCalc').checked) scheduleAutoCalc(); });
+  bindToggle('#roomType', '.room-btn', 'room', 'room', () => { if ($('#autoCalc').checked) scheduleAutoCalc(); });
+
+  function applyPreset() {
+    const p = PRESETS[state.preset];
+    writeInput('tileWidth', p.w);
+    writeInput('tileLength', p.l);
+  }
+
+  applyPreset();
+
+  /* ========== 簡易図面エディタ ========== */
+  const FloorPlan = (function () {
+    const VB = { w: 480, h: 400 };
+    const PAD = 44;
+    const HANDLE_R = 22;
+    const corners = { TL: { x: 0, y: 0 }, TR: { x: 4850, y: 0 }, BL: { x: 0, y: 6200 }, BR: { x: 4780, y: 6200 } };
+    let scale = 0.04;
+    let dragKey = null;
+    let chalkData = null;
+    let syncing = false;
+    let viewRotation = 0;
+
+    const svg = () => $('#floorPlanSvg');
+    const el = (id) => document.getElementById(id);
+
+    function sceneCenter() {
+      return { x: VB.w / 2, y: VB.h / 2 };
+    }
+
+    function rootToScene(x, y) {
+      if (!viewRotation) return { x: x, y: y };
+      const c = sceneCenter();
+      const dx = x - c.x;
+      const dy = y - c.y;
+      const rad = -viewRotation * Math.PI / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      return { x: c.x + dx * cos - dy * sin, y: c.y + dx * sin + dy * cos };
+    }
+
+    function eventToScene(e) {
+      const pt = svg().createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      const root = pt.matrixTransform(svg().getScreenCTM().inverse());
+      return rootToScene(root.x, root.y);
+    }
+
+    function applyViewRotation() {
+      const g = el('fpScene');
+      const c = sceneCenter();
+      if (g) {
+        if (viewRotation) g.setAttribute('transform', 'rotate(' + viewRotation + ' ' + c.x + ' ' + c.y + ')');
+        else g.removeAttribute('transform');
+      }
+      const arrow = el('fpCompassArrow');
+      if (arrow) arrow.setAttribute('transform', 'rotate(' + viewRotation + ')');
+    }
+
+    function setViewRotation(deg) {
+      viewRotation = ((Math.round(deg / 90) * 90) % 360 + 360) % 360;
+      state.planRotation = viewRotation;
+      applyViewRotation();
+      updateOrientationUI();
+      saveSession();
+    }
+
+    function rotateView(delta) {
+      setViewRotation(viewRotation + delta);
+    }
+
+    function dist(a, b) {
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    }
+
+    function lerp(a, b, t) {
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    }
+
+    function mmToSvg(p) {
+      return { x: PAD + p.x * scale, y: PAD + p.y * scale };
+    }
+
+    function svgToMm(sx, sy) {
+      return { x: Math.max(0, (sx - PAD) / scale), y: Math.max(0, (sy - PAD) / scale) };
+    }
+
+    function updateScale() {
+      const maxX = Math.max(corners.TR.x, corners.BR.x, 1000);
+      const maxY = Math.max(corners.BL.y, corners.BR.y, 1000);
+      scale = Math.min((VB.w - PAD * 2) / maxX, (VB.h - PAD * 2 - 36) / maxY);
+    }
+
+    function syncCornersFromInputs() {
+      const wA = readInput('dimFront');
+      const wB = readInput('dimBack');
+      const d = readInput('dimDepth');
+      if (!isFinite(wA) || !isFinite(wB) || !isFinite(d)) return;
+      corners.TL = { x: 0, y: 0 };
+      corners.TR = { x: wA, y: 0 };
+      corners.BL = { x: 0, y: d };
+      corners.BR = { x: wB, y: d };
+    }
+
+    /** 現場モデル：左壁垂直の台形（TL原点固定） */
+    function enforceTrapezoid(dragged) {
+      corners.TL = { x: 0, y: 0 };
+      corners.TR.y = 0;
+      corners.BL.x = 0;
+      corners.BR.y = corners.BL.y;
+      corners.TR.x = Math.max(MIN_ROOM_MM, corners.TR.x);
+      corners.BR.x = Math.max(MIN_ROOM_MM, corners.BR.x);
+      corners.BL.y = Math.max(MIN_ROOM_MM, corners.BL.y);
+      corners.BR.y = corners.BL.y;
+    }
+
+    function syncInputsFromCorners() {
+      syncing = true;
+      const wA = Math.round(dist(corners.TL, corners.TR));
+      const wB = Math.round(dist(corners.BL, corners.BR));
+      const dL = Math.round(dist(corners.TL, corners.BL));
+      const dR = Math.round(dist(corners.TR, corners.BR));
+      const depth = Math.round((dL + dR) / 2);
+      writeInput('dimFront', wA);
+      writeInput('dimBack', wB);
+      writeInput('dimDepth', depth);
+      syncing = false;
+      updateAreaPreview();
+    }
+
+    function setCornersRect(wA, wB, d) {
+      corners.TL = { x: 0, y: 0 };
+      corners.TR = { x: wA, y: 0 };
+      corners.BL = { x: 0, y: d };
+      corners.BR = { x: wB, y: d };
+      syncInputsFromCorners();
+      render();
+    }
+
+    function drawDimLine(g, p1, p2, color, label, off) {
+      const a = mmToSvg(p1);
+      const b = mmToSvg(p2);
+      const mx = (a.x + b.x) / 2 + (off?.x || 0);
+      const my = (a.y + b.y) / 2 + (off?.y || 0);
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', a.x); line.setAttribute('y1', a.y);
+      line.setAttribute('x2', b.x); line.setAttribute('y2', b.y);
+      line.setAttribute('stroke', color); line.setAttribute('stroke-width', '3.5');
+      line.setAttribute('stroke-linecap', 'round');
+      line.setAttribute('marker-start', color === '#34d399' ? 'url(#arrA)' : color === '#fbbf24' ? 'url(#arrB)' : 'url(#arrV)');
+      line.setAttribute('marker-end', color === '#34d399' ? 'url(#arrA)' : color === '#fbbf24' ? 'url(#arrB)' : 'url(#arrV)');
+      g.appendChild(line);
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      t.setAttribute('x', mx); t.setAttribute('y', my);
+      t.setAttribute('text-anchor', 'middle'); t.setAttribute('fill', color);
+      t.setAttribute('class', 'fp-dim-label');
+      t.textContent = label;
+      g.appendChild(t);
+    }
+
+
+    function renderTileGrid(cols, rows, offsetA, offsetB, offsetDepth) {
+      const g = el('fpTiles');
+      g.innerHTML = '';
+      if (!cols || !chalkData) return;
+      const tileW = chalkData.tileW;
+      const tileL = chalkData.tileL;
+      const wA = dist(corners.TL, corners.TR);
+      const wB = dist(corners.BL, corners.BR);
+      const depth = (dist(corners.TL, corners.BL) + dist(corners.TR, corners.BR)) / 2;
+      const od = offsetDepth != null ? offsetDepth : 0;
+
+      function pointAtDepth(yMm) {
+        const t = Math.min(1, Math.max(0, yMm / depth));
+        return {
+          left: lerp(corners.TL, corners.BL, t),
+          right: lerp(corners.TR, corners.BR, t)
+        };
+      }
+
+      for (let r = 0; r <= rows; r++) {
+        const y = od + r * tileL;
+        if (y > depth + 1) break;
+        const pr = pointAtDepth(y);
+        const a = mmToSvg(pr.left);
+        const b = mmToSvg(pr.right);
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', a.x); line.setAttribute('y1', a.y);
+        line.setAttribute('x2', b.x); line.setAttribute('y2', b.y);
+        line.setAttribute('stroke', '#94a3b8');
+        line.setAttribute('stroke-width', r === 0 || r === rows ? '2' : '1.2');
+        line.setAttribute('stroke-dasharray', '5 4');
+        line.setAttribute('opacity', '0.85');
+        g.appendChild(line);
+      }
+
+      for (let c = 0; c < cols; c++) {
+        const tA = (offsetA + c * tileW) / wA;
+        const tB = (offsetB + c * tileW) / wB;
+        const pTop = lerp(corners.TL, corners.TR, Math.min(1, tA));
+        const pBot = lerp(corners.BL, corners.BR, Math.min(1, tB));
+        const pTop2 = lerp(corners.TL, corners.TR, Math.min(1, (offsetA + (c + 1) * tileW) / wA));
+        const pBot2 = lerp(corners.BL, corners.BR, Math.min(1, (offsetB + (c + 1) * tileW) / wB));
+        const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        const s1 = mmToSvg(pTop), s2 = mmToSvg(pTop2), s3 = mmToSvg(pBot2), s4 = mmToSvg(pBot);
+        poly.setAttribute('points', `${s1.x},${s1.y} ${s2.x},${s2.y} ${s3.x},${s3.y} ${s4.x},${s4.y}`);
+        poly.setAttribute('fill', 'none');
+        poly.setAttribute('stroke', '#64748b');
+        poly.setAttribute('stroke-width', '1.2');
+        poly.setAttribute('stroke-dasharray', '4 3');
+        poly.setAttribute('opacity', '0.9');
+        g.appendChild(poly);
+      }
+    }
+
+    function render() {
+      updateScale();
+      applyViewRotation();
+      const pts = [corners.TL, corners.TR, corners.BR, corners.BL].map(mmToSvg);
+      el('fpRoom').setAttribute('points', pts.map((p) => `${p.x},${p.y}`).join(' '));
+
+      const edges = el('fpEdges');
+      edges.innerHTML = '';
+      drawDimLine(edges, corners.TL, corners.TR, '#4ade80', `幅A ${formatLen(dist(corners.TL, corners.TR))}`, { x: 0, y: -16 });
+      drawDimLine(edges, corners.BL, corners.BR, '#fcd34d', `幅B ${formatLen(dist(corners.BL, corners.BR))}`, { x: 0, y: 18 });
+      drawDimLine(edges, corners.TL, corners.BL, '#c4b5fd', `奥行 ${formatLen((dist(corners.TL, corners.BL) + dist(corners.TR, corners.BR)) / 2)}`, { x: -34, y: 0 });
+
+      const wA = dist(corners.TL, corners.TR);
+      const wB = dist(corners.BL, corners.BR);
+      const depthAvg = (dist(corners.TL, corners.BL) + dist(corners.TR, corners.BR)) / 2;
+      const areaM2 = mm2ToM2(trapezoidAreaMm2(wA, wB, depthAvg));
+      const areaLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      const center = lerp(lerp(corners.TL, corners.TR, 0.5), lerp(corners.BL, corners.BR, 0.5), 0.5);
+      const sc = mmToSvg(center);
+      areaLabel.setAttribute('x', sc.x);
+      areaLabel.setAttribute('y', sc.y);
+      areaLabel.setAttribute('text-anchor', 'middle');
+      areaLabel.setAttribute('fill', '#7dd3fc');
+      areaLabel.setAttribute('font-size', '16');
+      areaLabel.setAttribute('font-weight', 'bold');
+      areaLabel.setAttribute('paint-order', 'stroke fill');
+      areaLabel.setAttribute('stroke', '#0f172a');
+      areaLabel.setAttribute('stroke-width', '5');
+      areaLabel.textContent = formatM2(areaM2) + ' m²';
+      edges.appendChild(areaLabel);
+
+      const door = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      const midTop = lerp(corners.TL, corners.TR, 0.5);
+      const sd = mmToSvg(midTop);
+      door.setAttribute('x', sd.x); door.setAttribute('y', sd.y - 8);
+      door.setAttribute('text-anchor', 'middle'); door.setAttribute('fill', '#e2e8f0'); door.setAttribute('font-size', '14');
+      door.setAttribute('font-weight', 'bold');
+      door.setAttribute('paint-order', 'stroke fill');
+      door.setAttribute('stroke', '#0f172a');
+      door.setAttribute('stroke-width', '4');
+      door.textContent = '🚪 入口';
+      edges.appendChild(door);
+
+      const handles = el('fpHandles');
+      handles.innerHTML = '';
+      const handleMeta = { TR: { fill: '#4ade80', label: '幅A' }, BR: { fill: '#fcd34d', label: '幅B' }, BL: { fill: '#c4b5fd', label: '奥行' } };
+      Object.keys(handleMeta).forEach(function (key) {
+        const meta = handleMeta[key];
+        const s = mmToSvg(corners[key]);
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'fp-handle');
+        g.dataset.corner = key;
+        const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        ring.setAttribute('cx', s.x); ring.setAttribute('cy', s.y); ring.setAttribute('r', HANDLE_R + 5);
+        ring.setAttribute('fill', 'none'); ring.setAttribute('stroke', meta.fill); ring.setAttribute('stroke-width', '2');
+        ring.setAttribute('opacity', '0.55');
+        g.appendChild(ring);
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', s.x); c.setAttribute('cy', s.y); c.setAttribute('r', HANDLE_R);
+        c.setAttribute('fill', meta.fill);
+        c.setAttribute('stroke', '#fff'); c.setAttribute('stroke-width', '3');
+        g.appendChild(c);
+        const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        t.setAttribute('x', s.x); t.setAttribute('y', s.y + 5);
+        t.setAttribute('text-anchor', 'middle'); t.setAttribute('fill', '#0f172a');
+        t.setAttribute('font-size', '11'); t.setAttribute('font-weight', '900');
+        t.textContent = '●';
+        g.appendChild(t);
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        lbl.setAttribute('x', s.x);
+        lbl.setAttribute('y', s.y + (key === 'TR' ? -HANDLE_R - 10 : HANDLE_R + 18));
+        lbl.setAttribute('text-anchor', 'middle');
+        lbl.setAttribute('fill', meta.fill);
+        lbl.setAttribute('class', 'fp-handle-label');
+        lbl.textContent = meta.label;
+        g.appendChild(lbl);
+        handles.appendChild(g);
+      });
+
+      const tlRef = mmToSvg(corners.TL);
+      const refC = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      refC.setAttribute('cx', tlRef.x); refC.setAttribute('cy', tlRef.y); refC.setAttribute('r', '8');
+      refC.setAttribute('fill', '#94a3b8'); refC.setAttribute('stroke', '#fff'); refC.setAttribute('stroke-width', '2.5');
+      handles.appendChild(refC);
+      const refT = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      refT.setAttribute('x', tlRef.x + 12); refT.setAttribute('y', tlRef.y + 4);
+      refT.setAttribute('fill', '#94a3b8'); refT.setAttribute('font-size', '10');
+      refT.textContent = '基準';
+      handles.appendChild(refT);
+
+      if (chalkData) drawChalk();
+    }
+
+    function drawChalk() {
+      const g = el('fpChalk');
+      const mg = el('fpMarks');
+      g.innerHTML = '';
+      mg.innerHTML = '';
+      const cp = chalkData.chalkProposals;
+      if (!cp) return;
+      const wA = dist(corners.TL, corners.TR);
+      const wB = dist(corners.BL, corners.BR);
+      const depth = (dist(corners.TL, corners.BL) + dist(corners.TR, corners.BR)) / 2;
+
+      function pointAtDepth(yMm) {
+        const tt = Math.min(1, Math.max(0, yMm / depth));
+        return { left: lerp(corners.TL, corners.BL, tt), right: lerp(corners.TR, corners.BR, tt) };
+      }
+
+      function appendChalkLine(x1, y1, x2, y2, line, colorOn, colorOff) {
+        const on = line.selected !== false;
+        const hit = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        hit.setAttribute('x1', x1); hit.setAttribute('y1', y1);
+        hit.setAttribute('x2', x2); hit.setAttribute('y2', y2);
+        hit.setAttribute('stroke', 'transparent');
+        hit.setAttribute('stroke-width', '18');
+        hit.setAttribute('class', 'fp-chalk-hit');
+        hit.setAttribute('data-chalk-id', line.id);
+        g.appendChild(hit);
+        const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        ln.setAttribute('x1', x1); ln.setAttribute('y1', y1);
+        ln.setAttribute('x2', x2); ln.setAttribute('y2', y2);
+        ln.setAttribute('data-chalk-id', line.id);
+        ln.setAttribute('stroke-linecap', 'round');
+        if (on) {
+          ln.setAttribute('stroke', colorOn);
+          ln.setAttribute('stroke-width', line.primary ? '5' : '2.8');
+          ln.setAttribute('stroke-opacity', line.primary ? '1' : '0.88');
+        } else {
+          ln.setAttribute('stroke', colorOff);
+          ln.setAttribute('stroke-width', '1.5');
+          ln.setAttribute('stroke-opacity', '0.28');
+          ln.setAttribute('stroke-dasharray', '5 6');
+        }
+        g.appendChild(ln);
+        if (on && (line.primary || line.index <= 2)) {
+          const circ = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          circ.setAttribute('cx', x1); circ.setAttribute('cy', y1);
+          circ.setAttribute('r', line.primary ? '10' : '6');
+          circ.setAttribute('fill', line.primary ? colorOn : '#fda4af');
+          circ.setAttribute('stroke', '#fff'); circ.setAttribute('stroke-width', '2');
+          circ.setAttribute('data-chalk-id', line.id);
+          circ.setAttribute('class', 'fp-chalk-hit');
+          mg.appendChild(circ);
+        }
+      }
+
+      cp.widthLines.forEach(function (line) {
+        const tA = Math.min(0.999, Math.max(0, line.offsetFrontMm / wA));
+        const tB = Math.min(0.999, Math.max(0, line.offsetBackMm / wB));
+        const mA = lerp(corners.TL, corners.TR, tA);
+        const mB = lerp(corners.BL, corners.BR, tB);
+        const sA = mmToSvg(mA);
+        const sB = mmToSvg(mB);
+        appendChalkLine(sA.x, sA.y, sB.x, sB.y, line, '#fb7185', '#475569');
+      });
+
+      cp.depthLines.forEach(function (line) {
+        const pr = pointAtDepth(line.offsetMm);
+        const a = mmToSvg(pr.left);
+        const b = mmToSvg(pr.right);
+        appendChalkLine(a.x, a.y, b.x, b.y, line, '#c4b5fd', '#475569');
+      });
+
+      const hint = el('fpHint');
+      const st = getChalkStats(cp);
+      if (hint) hint.textContent = 'タップで墨を選択（' + st.selected + '／' + st.total + '本）｜ 太線＝基準';
+      renderTileGrid(cp.cols, cp.rows, chalkData.offsetA, chalkData.offsetB, cp.offsetDepth);
+    }
+
+    function setChalk(data) {
+      chalkData = data;
+      drawChalk();
+    }
+
+    function clearChalk() {
+      chalkData = null;
+      el('fpChalk').innerHTML = '';
+      el('fpMarks').innerHTML = '';
+      el('fpTiles').innerHTML = '';
+      const hint = el('fpHint');
+      if (hint) hint.textContent = '角をドラッグして図面を編集';
+    }
+
+    function onPointerDown(e) {
+      if (e.target.closest('[data-chalk-id]')) return;
+      const g = e.target.closest('[data-corner]');
+      if (!g) return;
+      dragKey = g.dataset.corner;
+      e.preventDefault();
+      try { g.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+
+    function onPointerMove(e) {
+      if (!dragKey) return;
+      const p = eventToScene(e);
+      const mm = svgToMm(p.x, p.y);
+      if (dragKey === 'TR') corners.TR.x = mm.x;
+      else if (dragKey === 'BR') { corners.BR.x = mm.x; corners.BR.y = mm.y; }
+      else if (dragKey === 'BL') corners.BL.y = mm.y;
+      /* TLは左上手基準点のため固定 */
+      enforceTrapezoid(dragKey);
+      syncInputsFromCorners();
+      render();
+      if ($('#autoCalc').checked) scheduleAutoCalc();
+    }
+
+    function onPointerUp() {
+      dragKey = null;
+    }
+
+    function init() {
+      viewRotation = state.planRotation || 0;
+      syncCornersFromInputs();
+      applyViewRotation();
+      updateOrientationUI();
+      render();
+      const s = svg();
+      s.addEventListener('click', function (e) {
+        const t = e.target.closest('[data-chalk-id]');
+        if (!t) return;
+        const id = t.getAttribute('data-chalk-id');
+        if (id) toggleChalkById(id);
+      });
+      s.addEventListener('pointerdown', onPointerDown);
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      ['dimFront', 'dimBack', 'dimDepth'].forEach((id) => {
+        $('#' + id).addEventListener('input', () => {
+          if (syncing) return;
+          syncCornersFromInputs();
+          render();
+          updateAreaPreview();
+          if ($('#autoCalc').checked) scheduleAutoCalc();
+        });
+      });
+      $('#fpResetRect').addEventListener('click', () => setCornersRect(4850, 4850, 6200));
+    }
+
+    return { init, render, setChalk, clearChalk, syncCornersFromInputs, corners, setViewRotation, rotateView };
+  })();
+
+  function updateOrientationUI() {
+    const deg = state.planRotation || 0;
+    const side = ENTRANCE_SIDE[deg] || '上';
+    const badge = $('#fpOrientBadge');
+    if (badge) badge.textContent = '🚪 入口：図の' + side;
+    const frontHint = document.querySelector('.fp-dim-hint[data-dim="front"] .fp-side-label');
+    const backHint = document.querySelector('.fp-dim-hint[data-dim="back"] .fp-side-label');
+    const depthHint = document.querySelector('.fp-dim-hint[data-dim="depth"] .fp-side-label');
+    if (frontHint) frontHint.textContent = DIM_SIDE_FRONT[deg] || '上';
+    if (backHint) backHint.textContent = DIM_SIDE_BACK[deg] || '下';
+    if (depthHint) depthHint.textContent = DIM_SIDE_DEPTH[deg] || '縦';
+  }
+
+  function initOnboarding() {
+    try {
+      if (localStorage.getItem('sumi-hack-onboard-dismiss') === '1') {
+        const card = $('#onboardCard');
+        if (card) card.classList.add('hidden');
+      }
+    } catch (_) {}
+    const dismiss = $('#dismissOnboard');
+    if (dismiss) {
+      dismiss.addEventListener('click', function () {
+        const card = $('#onboardCard');
+        if (card) card.classList.add('hidden');
+        try { localStorage.setItem('sumi-hack-onboard-dismiss', '1'); } catch (_) {}
+      });
+    }
+  }
+
+  function initFlowStepHighlight() {
+    const steps = $$('.flow-step');
+    const sections = [
+      { id: 'step1', step: '1' },
+      { id: 'step2', step: '2' },
+      { id: 'step3', step: '3' },
+      { id: 'calcBtn', step: '4' }
+    ];
+    function updateActive() {
+      let current = '1';
+      const y = window.scrollY + 120;
+      sections.forEach(function (s) {
+        const el = document.getElementById(s.id);
+        if (el && el.offsetTop <= y) current = s.step;
+      });
+      steps.forEach(function (st) {
+        st.classList.toggle('is-current', st.dataset.step === current);
+      });
+    }
+    window.addEventListener('scroll', updateActive, { passive: true });
+    updateActive();
+  }
+
+  let autoCalcTimer = null;
+  function scheduleAutoCalc() {
+    clearTimeout(autoCalcTimer);
+    autoCalcTimer = setTimeout(() => {
+      if (runCalc(false)) showValidation(null);
+    }, 450);
+  }
+
+  /**
+   * かんざし回避：両端均等の逃げ墨オフセットを算出
+   * @param {number} D - 有効寸法(mm)
+   * @param {number} tileW - タイル幅(mm)
+   * @param {number} minEdge - 最小端幅(mm)
+   */
+  function calcWidthLayout(D, tileW, minEdge) {
+    if (D <= 0 || tileW <= 0) return null;
+
+    function marginFor(n) {
+      return (D - n * tileW) / 2;
+    }
+
+    const naiveN = Math.max(1, Math.floor(D / tileW));
+    const naiveMargin = marginFor(naiveN);
+
+    /* 2×端幅＋n枚分が収まる最大列数（フォールバックで minEdge を無視しない） */
+    const maxN = Math.floor((D - 2 * minEdge) / tileW);
+    if (maxN < 1) return null;
+
+    let best = null;
+    for (let n = maxN; n >= 1; n--) {
+      const m = marginFor(n);
+      if (m >= minEdge - 0.01) {
+        best = { n: n, margin: m, offset: m };
+        break;
+      }
+    }
+    if (!best) return null;
+
+    return {
+      n: best.n,
+      offset: best.offset,
+      leftCut: best.margin,
+      rightCut: best.margin,
+      edgeCut: best.margin,
+      sliverAvoided: naiveMargin < minEdge - 0.01 && best.margin >= minEdge - 0.01,
+      usedWidth: best.n * tileW + best.margin * 2
+    };
+  }
+
+  function getMinEdge(materialType, tileW) {
+    if (materialType === 'carpet') return 100;
+    return tileW / 3;
+  }
+
+  function getBrickFraction(pattern) {
+    if (pattern === 'brick12') return 1 / 2;
+    if (pattern === 'brick13') return 1 / 3;
+    return 0;
+  }
+
+  /**
+   * 奥行方向の行数とレンガ列スタートカット
+   */
+  function calcDepthRows(depth, tileLen, tileW, pattern, materialType) {
+    const minEdgeDepth = materialType === 'carpet' ? 100 : tileLen / 3;
+    const layout = calcWidthLayout(depth, tileLen, minEdgeDepth);
+    if (!layout) return null;
+
+    const frac = getBrickFraction(pattern);
+    const rowCuts = [];
+
+    if (frac > 0) {
+      const offsetMm = tileW * frac;
+      for (let row = 1; row <= Math.min(layout.n + 2, 8); row++) {
+        let startCut = 0;
+        if (pattern === 'brick12') {
+          if (row % 2 === 0) startCut = offsetMm;
+        } else if (pattern === 'brick13') {
+          const phase = (row - 1) % 3;
+          startCut = phase === 0 ? 0 : phase === 1 ? offsetMm : offsetMm * 2;
+        }
+        rowCuts.push({ row, startCutMm: startCut, label: `${row}行目` });
+      }
+    }
+
+    return { ...layout, rowCuts, rowCount: layout.n };
+  }
+
+  function estimateArea(dimFront, dimBack, depth) {
+    return trapezoidAreaMm2(dimFront, dimBack, depth);
+  }
+
+  function calcOrderQty(opts) {
+    const { baseTiles, lossRate, patternExtra, materialType, boxSize, cols, rows } = opts;
+    const withPattern = Math.ceil(baseTiles * (1 + (patternExtra || 0)));
+    const withLoss = Math.ceil(withPattern * (1 + lossRate));
+    const result = {
+      baseTiles,
+      cols,
+      rows,
+      afterPattern: withPattern,
+      finalTiles: withLoss,
+      lossPct: Math.round(lossRate * 100),
+      patternExtraPct: Math.round((patternExtra || 0) * 100)
+    };
+    if (materialType === 'carpet' && boxSize) {
+      result.boxes = Math.ceil(withLoss / boxSize);
+      result.boxSize = boxSize;
+    }
+    return result;
+  }
+
+
+
+  function buildChalkProposals(layoutFront, layoutBack, layoutDepth, cols, rows, tileW, tileL) {
+    const widthLines = [];
+    for (let c = 0; c <= cols; c++) {
+      widthLines.push({
+        index: c, dir: 'width', primary: c === 0, required: c === 0,
+        id: 'w' + c,
+        selected: true,
+        label: c === 0 ? '基準墨（1本目・必須）' : (c === cols ? '最終列の右境界' : '列境界 ' + c + '／' + cols),
+        offsetFrontMm: layoutFront.offset + c * tileW,
+        offsetBackMm: layoutBack.offset + c * tileW,
+        stepFromPrevMm: c === 0 ? 0 : tileW
+      });
+    }
+    const depthLines = [];
+    for (let r = 0; r <= rows; r++) {
+      depthLines.push({
+        index: r, dir: 'depth', primary: r === 0, required: r === 0,
+        id: 'd' + r,
+        selected: true,
+        label: r === 0 ? '奥行基準（入口壁・必須）' : (r === rows ? '最終行の奥境界' : '行境界 ' + r + '／' + rows),
+        offsetMm: layoutDepth.offset + r * tileL,
+        stepFromPrevMm: r === 0 ? 0 : tileL
+      });
+    }
+    return { widthLines, depthLines, cols, rows, tileW, tileL, offsetDepth: layoutDepth.offset };
+  }
+
+  function getChalkStats(cp) {
+    if (!cp) return { selected: 0, total: 0, widthSel: 0, widthTotal: 0, depthSel: 0, depthTotal: 0 };
+    const widthSel = cp.widthLines.filter(function (l) { return l.selected; }).length;
+    const depthSel = cp.depthLines.filter(function (l) { return l.selected; }).length;
+    return {
+      selected: widthSel + depthSel,
+      total: cp.widthLines.length + cp.depthLines.length,
+      widthSel: widthSel,
+      widthTotal: cp.widthLines.length,
+      depthSel: depthSel,
+      depthTotal: cp.depthLines.length
+    };
+  }
+
+  function mergeChalkSelection(next, prev) {
+    if (!prev || prev.cols !== next.cols || prev.rows !== next.rows) return next;
+    const apply = function (prevLines, nextLines) {
+      const byIdx = {};
+      prevLines.forEach(function (l) { byIdx[l.index] = l.selected; });
+      nextLines.forEach(function (l) {
+        if (byIdx[l.index] !== undefined) l.selected = byIdx[l.index];
+        if (l.required) l.selected = true;
+      });
+    };
+    apply(prev.widthLines, next.widthLines);
+    apply(prev.depthLines, next.depthLines);
+    return next;
+  }
+
+  function applySavedChalkSelection(cp, saved) {
+    if (!saved || !cp) return;
+    const setW = saved.w && saved.w.length ? new Set(saved.w) : null;
+    const setD = saved.d && saved.d.length ? new Set(saved.d) : null;
+    if (setW) {
+      cp.widthLines.forEach(function (l) {
+        if (!l.required) l.selected = setW.has(l.index);
+      });
+    }
+    if (setD) {
+      cp.depthLines.forEach(function (l) {
+        if (!l.required) l.selected = setD.has(l.index);
+      });
+    }
+  }
+
+  function getChalkSelectionSnapshot(cp) {
+    return {
+      w: cp.widthLines.filter(function (l) { return l.selected; }).map(function (l) { return l.index; }),
+      d: cp.depthLines.filter(function (l) { return l.selected; }).map(function (l) { return l.index; })
+    };
+  }
+
+  function setChalkSelectionAll(cp, mode) {
+    if (!cp) return;
+    const cols = cp.cols;
+    const rows = cp.rows;
+    cp.widthLines.forEach(function (l) {
+      if (l.required) { l.selected = true; return; }
+      if (mode === 'all-on') l.selected = true;
+      else if (mode === 'all-off') l.selected = false;
+      else if (mode === 'ends-only') l.selected = l.index === 0 || l.index === cols;
+      else if (mode === 'width-only') l.selected = true;
+      else if (mode === 'depth-only') l.selected = false;
+    });
+    cp.depthLines.forEach(function (l) {
+      if (l.required) { l.selected = true; return; }
+      if (mode === 'all-on') l.selected = true;
+      else if (mode === 'all-off') l.selected = false;
+      else if (mode === 'ends-only') l.selected = l.index === 0 || l.index === rows;
+      else if (mode === 'width-only') l.selected = false;
+      else if (mode === 'depth-only') l.selected = true;
+    });
+  }
+
+  function toggleChalkById(id) {
+    if (!lastResultPayload || !lastResultPayload.chalkProposals) return;
+    const cp = lastResultPayload.chalkProposals;
+    const line = cp.widthLines.concat(cp.depthLines).find(function (l) { return l.id === id; });
+    if (!line || line.required) return;
+    line.selected = !line.selected;
+    refreshChalkSelectionUI();
+  }
+
+  function applyChalkBulkAction(action) {
+    if (!lastResultPayload || !lastResultPayload.chalkProposals) return;
+    setChalkSelectionAll(lastResultPayload.chalkProposals, action);
+    refreshChalkSelectionUI();
+  }
+
+  function refreshChalkSelectionUI() {
+    if (!lastResultPayload) return;
+    const d = lastResultPayload;
+    state.chalkSel = getChalkSelectionSnapshot(d.chalkProposals);
+    FloorPlan.setChalk({
+      offsetA: d.layoutFront.offset,
+      offsetB: d.layoutBack.offset,
+      markFrontMm: d.markFrontMm,
+      markBackMm: d.markBackMm,
+      chalkProposals: d.chalkProposals,
+      cols: d.cols,
+      rows: d.rows,
+      tileW: d.tileW,
+      tileL: d.tileL
+    });
+    const card = document.getElementById('chalkSelectCard');
+    if (card) {
+      card.innerHTML = buildChalkCardInnerHTML(d);
+      bindChalkCardEvents(card);
+    }
+    $('#fieldMemo').textContent = buildFieldMemo(d);
+    updateStickyBar(d);
+    saveSession();
+  }
+
+  function buildChalkLineItemHTML(line, kind) {
+    const on = line.selected !== false;
+    const req = line.required;
+    const onCls = kind === 'width' ? 'border-rose-500/40 bg-rose-500/10' : 'border-violet-500/40 bg-violet-500/10';
+    const cls = 'chalk-line-item flex gap-3 items-start p-3 rounded-xl border text-sm '
+      + (req ? 'chalk-required is-on border-amber-500/50 bg-amber-500/10' : (on ? 'is-on ' + onCls : 'is-off border-slate-600 bg-slate-900/40'));
+    const pickLabel = req ? '必' : (on ? '✓' : '');
+    let inner = '<span class="chalk-pick" aria-hidden="true">' + pickLabel + '</span><div class="flex-1 min-w-0">';
+    inner += '<span class="font-bold text-white block">' + line.label + '</span>';
+    if (kind === 'width') {
+      inner += '<p class="text-slate-400 mt-1">入口 <strong class="text-emerald-300">' + formatLen(line.offsetFrontMm) + '</strong> ／ 奥 <strong class="text-amber-300">' + formatLen(line.offsetBackMm) + '</strong></p>';
+    } else {
+      inner += '<p class="text-slate-400 mt-1">入口壁から <strong class="text-violet-300">' + formatLen(line.offsetMm) + '</strong></p>';
+    }
+    if (line.index > 0) inner += '<p class="text-xs text-slate-600">前の墨から +' + formatLen(line.stepFromPrevMm) + '</p>';
+    inner += '</div>';
+    if (req) {
+      return '<li class="' + cls + '" data-chalk-id="' + line.id + '">' + inner + '</li>';
+    }
+    return '<li class="' + cls + '" role="button" tabindex="0" data-chalk-toggle="' + line.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + inner + '</li>';
+  }
+
+  function buildChalkCardInnerHTML(data) {
+    const cp = data.chalkProposals;
+    const st = getChalkStats(cp);
+    let h = '<p class="text-rose-400 font-bold text-lg mb-1">📍 墨出し位置（選択 ' + st.selected + '／' + st.total + ' 箇所）</p>';
+    h += '<p class="text-xs text-slate-500 mb-2">タップでオン／オフ。図面の線をタップしても切替できます。基準墨は必須です。</p>';
+    h += '<div class="flex flex-wrap gap-2 mb-3">';
+    h += '<button type="button" class="chalk-toolbar-btn" data-chalk-action="all-on">すべてオン</button>';
+    h += '<button type="button" class="chalk-toolbar-btn" data-chalk-action="ends-only">端のみ</button>';
+    h += '<button type="button" class="chalk-toolbar-btn" data-chalk-action="width-only">列墨のみ</button>';
+    h += '<button type="button" class="chalk-toolbar-btn" data-chalk-action="depth-only">行墨のみ</button>';
+    h += '</div>';
+    h += '<p class="text-sm font-bold text-rose-300 mb-2">幅方向（選択 ' + st.widthSel + '／' + st.widthTotal + '）</p>';
+    h += '<ul class="space-y-2 mb-4 max-h-52 overflow-y-auto">';
+    cp.widthLines.forEach(function (line) { h += buildChalkLineItemHTML(line, 'width'); });
+    h += '</ul><p class="text-sm font-bold text-violet-300 mb-2">奥行方向（選択 ' + st.depthSel + '／' + st.depthTotal + '）</p><ul class="space-y-2 max-h-44 overflow-y-auto">';
+    cp.depthLines.forEach(function (line) { h += buildChalkLineItemHTML(line, 'depth'); });
+    h += '</ul>';
+    return h;
+  }
+
+  function bindChalkCardEvents(el) {
+    if (!el) return;
+    el.querySelectorAll('[data-chalk-toggle]').forEach(function (item) {
+      item.addEventListener('click', function () { toggleChalkById(item.dataset.chalkToggle); });
+      item.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleChalkById(item.dataset.chalkToggle); }
+      });
+    });
+    el.querySelectorAll('[data-chalk-action]').forEach(function (btn) {
+      btn.addEventListener('click', function () { applyChalkBulkAction(btn.dataset.chalkAction); });
+    });
+  }
+
+  function runCalc(scroll) {
+    if (scroll === undefined) scroll = true;
+    FloorPlan.syncCornersFromInputs();
+    const err = validateInputs();
+    if (err) {
+      FloorPlan.clearChalk();
+      showValidation(err);
+      return false;
+    }
+    showValidation(null);
+
+    const tileW = readInput('tileWidth');
+    const tileL = readInput('tileLength');
+    const dimFront = readInput('dimFront');
+    const dimBack = readInput('dimBack');
+    const dimDepth = readInput('dimDepth');
+
+    const preset = PRESETS[state.preset];
+    const materialType = preset.type;
+    const minEdge = getMinEdge(materialType, tileW);
+    const roomInfo = ROOM_LOSS[state.room] || ROOM_LOSS.clean;
+    const lossRate = roomInfo.loss;
+    const patternExtra = state.pattern === 'ichimatsu' ? 0.03 : 0;
+
+    const baseWidth = Math.min(dimFront, dimBack);
+    const baseSideLabel = dimFront <= dimBack ? '幅A（入口側）' : '幅B（奥行き先）';
+
+    const layoutBase = calcWidthLayout(baseWidth, tileW, minEdge);
+    if (!layoutBase) {
+      showValidation('割付を計算できません。寸法とタイルサイズを確認してください。');
+      return false;
+    }
+
+    const cols = layoutBase.n;
+    const marginFront = (dimFront - cols * tileW) / 2;
+    const marginBack = (dimBack - cols * tileW) / 2;
+    if (marginFront < -0.5 || marginBack < -0.5) {
+      showValidation('部屋幅に対してタイルサイズが大きすぎます。タイル寸法か部屋幅を確認してください。');
+      return false;
+    }
+    if (marginFront < minEdge - 0.5 || marginBack < minEdge - 0.5) {
+      showValidation('幅' + formatLen(Math.min(dimFront, dimBack)) + '付近で端切れが' + formatLen(minEdge) + '未満です。タイル幅か部屋幅を見直してください。');
+      return false;
+    }
+    const layoutFront = { n: cols, edgeCut: marginFront, offset: marginFront };
+    const layoutBack = { n: cols, edgeCut: marginBack, offset: marginBack };
+    const markFrontMm = layoutFront.offset;
+    const markBackMm = layoutBack.offset;
+
+    const minEdgeDepth = materialType === 'carpet' ? 100 : tileL / 3;
+    const layoutDepth = calcWidthLayout(dimDepth, tileL, minEdgeDepth);
+    if (!layoutDepth) {
+      showValidation('奥行方向の割付を計算できません。奥行とタイル長さを確認してください。');
+      return false;
+    }
+    const rows = layoutDepth.n;
+    const baseTiles = cols * rows;
+    const order = calcOrderQty({ baseTiles, lossRate, patternExtra, materialType, boxSize: preset.boxSize, cols, rows });
+
+    const depthLayout = calcDepthRows(dimDepth, tileL, tileW, state.pattern, materialType);
+    let brickCuts = [];
+    if ((state.pattern === 'brick12' || state.pattern === 'brick13') && depthLayout) {
+      brickCuts = depthLayout.rowCuts.filter((r) => r.startCutMm > 0 || r.row <= 4);
+    }
+
+    let sliverNote = '';
+    if (layoutBase.sliverAvoided) {
+      sliverNote = `幅方向：${baseSideLabel}（${formatLen(baseWidth)}）で端幅が ${formatLen(minEdge)} 未満となるため、逃げ墨をスライドしました。`;
+    }
+    if (layoutDepth.sliverAvoided) {
+      const depthNote = `奥行方向：端幅が ${formatLen(minEdgeDepth)} 未満となるため、逃げ墨をスライドしました。`;
+      sliverNote = sliverNote ? sliverNote + ' ' + depthNote : depthNote;
+    }
+    let ichimatsuNote = '';
+    if (state.pattern === 'ichimatsu') {
+      ichimatsuNote = '一松張り：交互向きの柄合わせ分 +3% を発注枚数に加算済み。墨出し位置はストレートと同じ基準線です。';
+    }
+
+    const rightFrontMm = (dimFront - cols * tileW) - layoutFront.offset;
+    const rightBackMm = (dimBack - cols * tileW) - layoutBack.offset;
+
+    let chalkProposals = buildChalkProposals(layoutFront, layoutBack, layoutDepth, cols, rows, tileW, tileL);
+    if (lastResultPayload && lastResultPayload.chalkProposals) {
+      chalkProposals = mergeChalkSelection(chalkProposals, lastResultPayload.chalkProposals);
+    }
+    if (state.chalkSel) {
+      applySavedChalkSelection(chalkProposals, state.chalkSel);
+    }
+    FloorPlan.setChalk({
+      offsetA: layoutFront.offset, offsetB: layoutBack.offset, offsetDepth: layoutDepth.offset,
+      markFrontMm, markBackMm, chalkProposals, cols, rows, tileW, tileL
+    });
+    FloorPlan.render();
+
+    const area = calcAreaMetrics(dimFront, dimBack, dimDepth, tileW, tileL, cols, rows, order);
+    area.colsHint = cols;
+    area.rowsHint = rows;
+    const resultPayload = {
+      markFrontMm, markBackMm, chalkProposals, layoutFront, layoutBack, layoutDepth, baseWidth, baseSideLabel,
+      rightFrontMm, rightBackMm, minEdge,
+      area,
+      areaM2: area.roomM2,
+      order, cols, rows, sliverNote, ichimatsuNote,
+      materialLabel: preset.label, tileW, tileL,
+      patternLabel: PATTERN_LABELS[state.pattern] || state.pattern,
+      roomLabel: roomInfo.label + `（+${Math.round(lossRate * 100)}%）`,
+      dimFront, dimBack, depth: dimDepth, brickCuts
+    };
+    lastResultPayload = resultPayload;
+    saveSession();
+    renderResults(resultPayload, scroll);
+    updateStickyBar(resultPayload);
+    showCalcOk(resultPayload.order.finalTiles);
+    return true;
+  }
+
+  function renderResults(data, scroll) {
+    if (scroll === undefined) scroll = true;
+    const container = $('#resultCards');
+    container.innerHTML = '';
+    const qtyEl = document.createElement('div');
+    qtyEl.className = 'result-glow bg-gradient-to-br from-emerald-900/40 to-slate-800 rounded-2xl p-6 border-2 border-emerald-400';
+    let boxHtml = '';
+    if (data.order.boxes != null) {
+      boxHtml = `<p class="mt-3 text-4xl font-black text-amber-300">${data.order.boxes} <span class="text-2xl">箱</span></p>
+        <p class="text-slate-300 text-sm">（1箱 ${data.order.boxSize} 枚入り・端数切上）</p>`;
+    }
+    const patternLine = data.order.patternExtraPct > 0
+      ? `<p class="text-slate-400">柄・一松合わせ +${data.order.patternExtraPct}% → ${data.order.afterPattern} 枚</p>` : '';
+    qtyEl.innerHTML = `
+      <p class="text-emerald-400 font-bold text-lg mb-1">🛒 発注に必要な数量</p>
+      <p class="qty-hero text-6xl sm:text-7xl font-black text-white leading-none">${data.order.finalTiles}<span class="text-3xl text-emerald-300 ml-2">枚</span></p>
+      ${boxHtml}
+      <div class="mt-5 pt-4 border-t border-slate-600 space-y-2 text-base">
+        <p class="text-slate-300"><span class="text-slate-500">割付</span>　<strong class="text-white">${data.order.cols} 列</strong> × <strong class="text-white">${data.order.rows} 行</strong> ＝ <strong class="text-emerald-300">${data.order.baseTiles} 枚</strong>（基本）</p>
+        ${patternLine}
+        <p class="text-slate-400">部屋ロス +${data.order.lossPct}% 込み → <strong class="text-white text-xl">${data.order.finalTiles} 枚</strong> で発注</p>
+        <p class="text-xs text-slate-500">図面の赤・紫線＝墨一覧を参照</p>
+      </div>
+    `;
+    container.appendChild(qtyEl);
+
+    const areaEl = document.createElement('div');
+    areaEl.className = 'result-glow bg-gradient-to-br from-sky-900/40 to-slate-800 rounded-2xl p-6 border-2 border-sky-400/50';
+    const a = data.area || { roomM2: data.areaM2, layoutM2: 0, orderM2: 0, tileM2: 0, tsubo: 0, layoutTsubo: 0, orderTsubo: 0, coveragePct: 0, lossAreaM2: 0 };
+    areaEl.innerHTML = `
+      <p class="text-sky-400 font-bold text-lg mb-3">📐 平米計算</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <p class="text-xs text-slate-500 mb-1">施工床面積（簡易図面）</p>
+          <p class="text-5xl font-black text-white leading-none">${formatM2(a.roomM2)}<span class="text-2xl text-sky-300 ml-1">m²</span></p>
+          <p class="text-sm text-slate-400 mt-2">約 ${formatTsubo(a.roomM2)} 坪</p>
+        </div>
+        <div class="space-y-3 text-sm">
+          <p><span class="text-slate-500">1枚面積</span> <strong class="text-white">${formatM2(a.tileM2)} m²</strong></p>
+          <p><span class="text-slate-500">割付面積</span> <strong class="text-white">${formatM2(a.layoutM2)} m²</strong> <span class="text-slate-600">（${data.cols}×${data.rows}枚・矩形グリッド）</span></p>
+          <p><span class="text-slate-500">発注換算</span> <strong class="text-emerald-300">${formatM2(a.orderM2)} m²</strong> <span class="text-slate-600">（${data.order.finalTiles}枚・ロス込）</span></p>
+          <p class="text-xs ${a.coveragePct > 100 ? 'text-amber-400' : 'text-slate-600'}">割付カバー率 約 ${a.coveragePct.toFixed(1)}% ｜ 発注−割付 約 +${formatM2(a.orderSurplusM2 != null ? a.orderSurplusM2 : a.lossAreaM2)} m²</p>
+        </div>
+      </div>
+      ${getCoverageExplainHtml(a)}
+      <p class="text-xs text-slate-600 mt-3">※簡易図面：(幅A+幅B)÷2×奥行</p>
+    `;
+    container.appendChild(areaEl);
+
+    const chalkEl = document.createElement('div');
+    chalkEl.id = 'chalkSelectCard';
+    chalkEl.className = 'result-glow bg-slate-800 rounded-2xl p-5 border-2 border-rose-500/40';
+    chalkEl.innerHTML = buildChalkCardInnerHTML(data);
+    bindChalkCardEvents(chalkEl);
+    container.appendChild(chalkEl);
+
+    const edgeEl = document.createElement('div');
+    edgeEl.className = 'bg-slate-800 rounded-xl p-4 border border-slate-600 text-sm text-slate-300';
+    edgeEl.innerHTML = `<p><span class="text-emerald-400">幅A</span> 左右端切れ 約 <strong class="text-white">${formatLen(data.layoutFront.edgeCut)}</strong> ／ <span class="text-amber-400">幅B</span> 約 <strong class="text-white">${formatLen(data.layoutBack.edgeCut)}</strong></p>`
+      + `<p class="mt-2"><span class="text-violet-400">奥行</span> 端切れ 約 <strong class="text-white">${formatLen(data.layoutDepth.edgeCut)}</strong>（${data.rows} 行）｜ ${data.cols} 列 × ${data.rows} 行</p>`;
+    container.appendChild(edgeEl);
+
+    const connectEl = document.createElement('div');
+    connectEl.className = 'bg-slate-800/80 rounded-xl p-4 border border-slate-600 text-center';
+    const cs = getChalkStats(data.chalkProposals);
+    connectEl.innerHTML = `<p class="text-emerald-300 font-bold">選択した墨（${cs.selected}本）を図面の赤・紫線で確認</p><p class="text-xs text-slate-500 mt-1">${data.cols}列×${data.rows}行 ｜ オフの線は薄く表示</p>`;
+    container.appendChild(connectEl);
+    if (data.sliverNote) {
+      const noteEl = document.createElement('div');
+      noteEl.className = 'text-amber-400 text-sm bg-amber-500/10 rounded-xl p-4 border border-amber-500/30';
+      noteEl.textContent = '⚡ ' + data.sliverNote;
+      container.appendChild(noteEl);
+    }
+    if (data.ichimatsuNote) {
+      const ichiEl = document.createElement('div');
+      ichiEl.className = 'text-violet-300 text-sm bg-violet-500/10 rounded-xl p-4 border border-violet-500/30';
+      ichiEl.textContent = '🔲 ' + data.ichimatsuNote;
+      container.appendChild(ichiEl);
+    }
+    if (data.brickCuts && data.brickCuts.length > 0) {
+      const brickEl = document.createElement('div');
+      brickEl.className = 'bg-slate-800 rounded-xl p-6 border-2 border-amber-500/30';
+      let brickHtml = `<p class="text-amber-400 font-bold text-lg mb-3">🧱 レンガ貼り・行スタートカット</p><ul class="space-y-3">`;
+      data.brickCuts.forEach((r) => {
+        const cutLen = formatLen(r.startCutMm);
+        brickHtml += r.startCutMm > 0
+          ? `<li class="text-lg"><span class="font-bold text-white">${r.label}</span>：<span class="text-amber-300 text-2xl font-black">${cutLen}</span> カットでスタート</li>`
+          : `<li class="text-lg"><span class="font-bold text-white">${r.label}</span>：フルサイズスタート</li>`;
+      });
+      brickHtml += '</ul>';
+      brickEl.innerHTML = brickHtml;
+      container.appendChild(brickEl);
+    }
+    let detailHtml = `<p class="font-bold text-emerald-400 mb-2">割付詳細</p>`;
+    detailHtml += `<p>床材：${data.materialLabel}（${formatLen(data.tileW, false)}×${formatLen(data.tileL, false)} ${unitSuffix()}）</p>`;
+    detailHtml += `<p>貼り方：${data.patternLabel} ｜ 部屋：${data.roomLabel}</p>`;
+    detailHtml += `<p>幅A ${formatLen(data.dimFront)} ／ 幅B ${formatLen(data.dimBack)} ／ 奥行 ${formatLen(data.depth)}</p>`;
+    const ar = data.area || { roomM2: data.areaM2 };
+    detailHtml += `<p>施工床面積：${formatM2(ar.roomM2)} m²（約 ${formatTsubo(ar.roomM2)} 坪）</p>`;
+    $('#detailCard').innerHTML = detailHtml;
+    $('#fieldMemo').textContent = buildFieldMemo(data);
+    $('#resultSection').classList.remove('hidden');
+    if (scroll) $('#resultSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function buildFieldMemo(d) {
+    const u = unitSuffix();
+    const cp = d.chalkProposals;
+    const lines = [
+      '【SUMI-HACK 現場メモ】',
+      '簡易図面（四角・台形）',
+      `単位: ${u}`,
+      `床材: ${d.materialLabel} ${formatLen(d.tileW, false)}×${formatLen(d.tileL, false)}${u}`,
+      `貼り方: ${d.patternLabel} ／ ${d.roomLabel}`,
+      `寸法: 幅A ${formatLen(d.dimFront, false)} / 幅B ${formatLen(d.dimBack, false)} / 奥行 ${formatLen(d.depth, false)} ${u}`,
+      `施工床面積: ${formatM2((d.area && d.area.roomM2) || d.areaM2)} m²`,
+      `割付: ${d.cols}列×${d.rows}行 → 発注${d.order.finalTiles}枚` + (d.order.boxes != null ? `（${d.order.boxes}箱）` : ''),
+      '墨出し 選択' + (function () { var s = getChalkStats(cp); return s.selected + '／' + s.total; })() + '箇所',
+      '--- 列墨（選択のみ） ---'
+    ];
+    cp.widthLines.filter(function (line) { return line.selected; }).forEach(function (line, i) {
+      lines.push((i + 1) + '. ' + line.label + ' 入口' + formatLen(line.offsetFrontMm, false) + ' 奥' + formatLen(line.offsetBackMm, false) + u);
+    });
+    lines.push('--- 行墨（選択のみ） ---');
+    cp.depthLines.filter(function (line) { return line.selected; }).forEach(function (line, i) {
+      lines.push((i + 1) + '. ' + line.label + ' 入口壁' + formatLen(line.offsetMm, false) + u);
+    });
+    if (d.sliverNote) lines.push('※' + d.sliverNote);
+    return lines.join('\n');
+  }
+
+  function updateStickyBar(d) {
+    const bar = $('#stickyBar');
+    const qty = $('#stickyQty');
+    const sub = $('#stickySub');
+    if (!d) {
+      if (bar) { bar.classList.remove('visible'); bar.classList.add('hidden'); }
+      updateSiteDock();
+      return;
+    }
+    const cs = getChalkStats(d.chalkProposals);
+    if (qty) qty.textContent = '発注 ' + d.order.finalTiles + ' 枚';
+    if (sub) sub.textContent = d.cols + '列×' + d.rows + '行 ｜ 墨' + cs.selected + '本 ｜ ' + formatM2((d.area && d.area.roomM2) || d.areaM2) + 'm²';
+    if (bar) { bar.classList.remove('hidden'); bar.classList.add('visible'); }
+    updateSiteDock();
+  }
+
+  const STORAGE_KEY = 'sumi-hack-v1';
+
+  function saveSession() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        preset: state.preset,
+        pattern: state.pattern,
+        room: state.room,
+        unit: state.unit,
+        tileWidth: $('#tileWidth').value,
+        tileLength: $('#tileLength').value,
+        dimFront: $('#dimFront').value,
+        dimBack: $('#dimBack').value,
+        dimDepth: $('#dimDepth').value,
+        chalkSel: lastResultPayload && lastResultPayload.chalkProposals
+          ? getChalkSelectionSnapshot(lastResultPayload.chalkProposals) : null,
+        planRotation: state.planRotation || 0
+      }));
+    } catch (_) {}
+  }
+
+  function loadSession() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      const s = JSON.parse(raw);
+      if (s.preset && PRESETS[s.preset]) state.preset = s.preset;
+      if (s.pattern) state.pattern = s.pattern;
+      if (s.room && ROOM_LOSS[s.room]) state.room = s.room;
+      if (s.unit && UNITS[s.unit]) state.unit = s.unit;
+      ['preset', 'pattern', 'room'].forEach((key) => {
+        const attr = key === 'preset' ? 'preset' : key === 'pattern' ? 'pattern' : 'room';
+        const sel = key === 'preset' ? '#presetGrid .preset-btn' : key === 'pattern' ? '#layPattern .pattern-btn' : '#roomType .room-btn';
+        $$(sel).forEach((b) => {
+          const on = b.dataset[attr] === state[key];
+          b.classList.remove('mode-active', 'preset-active');
+          if (on) b.classList.add(key === 'preset' ? 'preset-active' : 'mode-active');
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      });
+      if (s.tileWidth) $('#tileWidth').value = s.tileWidth;
+      if (s.tileLength) $('#tileLength').value = s.tileLength;
+      if (s.dimFront) $('#dimFront').value = s.dimFront;
+      if (s.dimBack) $('#dimBack').value = s.dimBack;
+      if (s.dimDepth) $('#dimDepth').value = s.dimDepth;
+      if (s.chalkSel) state.chalkSel = s.chalkSel;
+      if (s.planRotation != null) state.planRotation = ((Number(s.planRotation) % 360) + 360) % 360;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function stepDim(targetId, deltaDisplay) {
+    const mm = readInput(targetId);
+    if (!isFinite(mm)) return;
+    const u = getUnitCfg();
+    const deltaMm = deltaDisplay * u.factor;
+    const next = Math.max(MIN_ROOM_MM, mm + deltaMm);
+    writeInput(targetId, next);
+    $('#' + targetId).dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+
+  function flashBtn(btn, msg) {
+    if (!btn) return;
+    const orig = btn.textContent;
+    btn.textContent = msg;
+    setTimeout(function () { btn.textContent = orig; }, 1800);
+  }
+
+  function drawMemoCanvas(text) {
+    const lines = text.split('\n');
+    const lineHeight = 26;
+    const pad = 28;
+    const width = 800;
+    const height = pad * 2 + lines.length * lineHeight + 16;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#34d399';
+    ctx.font = 'bold 18px "Noto Sans JP", sans-serif';
+    ctx.fillText('SUMI-HACK', pad, pad + 4);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '15px "Noto Sans JP", sans-serif';
+    lines.forEach(function (line, i) {
+      ctx.fillText(line, pad, pad + 28 + i * lineHeight);
+    });
+    ctx.fillStyle = '#64748b';
+    ctx.font = '11px sans-serif';
+    ctx.fillText('※現場確認用・理論値', pad, height - 12);
+    return canvas;
+  }
+
+  async function shareBlob(blob, filename, title) {
+    const file = new File([blob], filename, { type: 'image/png' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: title || 'SUMI-HACK' });
+        return true;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return true;
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 500);
+    return false;
+  }
+
+  async function exportMemoAsImage() {
+    const text = $('#fieldMemo').textContent;
+    if (!text) {
+      showValidation('先に「計算する」を実行してください');
+      return;
+    }
+    const btn = $('#shareMemoImgBtn');
+    const canvas = drawMemoCanvas(text);
+    canvas.toBlob(async function (blob) {
+      if (!blob) return;
+      const shared = await shareBlob(blob, 'sumi-hack-memo.png', 'SUMI-HACK 現場メモ');
+      flashBtn(btn, shared ? '共有しました' : 'PNGを保存しました');
+    }, 'image/png');
+  }
+
+  async function exportResultAsImage() {
+    if (!lastResultPayload) {
+      showValidation('先に「計算する」を実行してください');
+      return;
+    }
+    const target = $('#resultExportRoot');
+    const btn = $('#exportResultImgBtn');
+    if (!target) {
+      exportMemoAsImage();
+      return;
+    }
+    if (typeof html2canvas !== 'function') {
+      exportMemoAsImage();
+      return;
+    }
+    btn.disabled = true;
+    flashBtn(btn, '生成中…');
+    try {
+      const canvas = await html2canvas(target, {
+        backgroundColor: '#0f172a',
+        scale: Math.min(2, window.devicePixelRatio || 1.5),
+        logging: false,
+        useCORS: true
+      });
+      canvas.toBlob(async function (blob) {
+        btn.disabled = false;
+        if (!blob) return;
+        const shared = await shareBlob(blob, 'sumi-hack-result.png', 'SUMI-HACK 計算結果');
+        flashBtn(btn, shared ? '共有しました' : 'PNGを保存しました');
+      }, 'image/png');
+    } catch (_) {
+      btn.disabled = false;
+      showValidation('画像の生成に失敗しました。メモの画像共有をお試しください');
+    }
+  }
+
+  async function copyFieldMemo() {
+    const text = $('#fieldMemo').textContent;
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      const btn = $('#copyMemoBtn');
+      const orig = btn.textContent;
+      btn.textContent = 'コピーしました';
+      setTimeout(() => { btn.textContent = orig; }, 1500);
+    } catch (_) {
+      showValidation('コピーできませんでした。メモを長押しして選択してください。');
+    }
+  }
+
+  $$('.dim-step').forEach((btn) => {
+    btn.addEventListener('click', () => stepDim(btn.dataset.target, parseFloat(btn.dataset.delta)));
+  });
+
+  $$('#unitSwitch .unit-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setUnit(btn.dataset.unit));
+  });
+
+  $('#copyMemoBtn').addEventListener('click', copyFieldMemo);
+  $('#shareMemoImgBtn').addEventListener('click', exportMemoAsImage);
+  $('#exportResultImgBtn').addEventListener('click', exportResultAsImage);
+  $('#stickyToResult').addEventListener('click', () => {
+    $('#resultSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  $('#calcBtn').addEventListener('click', () => runCalc(true));
+  $('#dockCalc').addEventListener('click', function () {
+    runCalc(true);
+    $('#calcBtn').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  $('#dockResult').addEventListener('click', function () {
+    $('#resultSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('#dockCopy').addEventListener('click', function () {
+    if (!lastResultPayload) { showValidation('先に計算してください'); return; }
+    copyFieldMemo();
+  });
+
+  $('#fpRotateLeft').addEventListener('click', function () { FloorPlan.rotateView(-90); });
+  $('#fpRotateRight').addEventListener('click', function () { FloorPlan.rotateView(90); });
+
+  initOnboarding();
+  initFlowStepHighlight();
+
+  ['tileWidth', 'tileLength'].forEach((id) => {
+    $('#' + id).addEventListener('input', () => { if ($('#autoCalc').checked) scheduleAutoCalc(); });
+  });
+  refreshUnitUI();
+  const hadSession = loadSession();
+  if (!hadSession) {
+    writeInput('dimFront', 4850);
+    writeInput('dimBack', 4780);
+    writeInput('dimDepth', 6200);
+  } else {
+    LENGTH_INPUT_IDS.forEach((id) => {
+      const mm = readInput(id);
+      if (isFinite(mm) && mm > 0) writeInput(id, mm);
+    });
+  }
+  refreshUnitUI();
+  FloorPlan.init();
+  if (state.planRotation) FloorPlan.setViewRotation(state.planRotation);
+  updateAreaPreview();
+  if ($('#autoCalc').checked) scheduleAutoCalc();
+  updateSiteDock();
+})();
+  </script>
+</body>
+</html>
